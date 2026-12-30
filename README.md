@@ -43,6 +43,10 @@ Pull requests are welcome, from a typo fix to a new mechanic. Fork the repo, cre
 
 Found a bug or have an idea? Open an issue.
 
+## License
+
+The code is under the [MIT License](LICENSE). The name Holberton and the Dead by Daylight character that inspired The Checker belong to their owners and are not covered by it.
+
 ## Credits
 
 Sounds are CC0 from Freesound, listed in [assets/audio/CREDITS.md](assets/audio/CREDITS.md). Three.js is MIT licensed ([vendor/THREE-LICENSE.txt](vendor/THREE-LICENSE.txt)).

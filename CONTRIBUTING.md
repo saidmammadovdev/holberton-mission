@@ -41,3 +41,5 @@ Keep a PR to one change and say how you tried it. Do not commit `dist/`; the dep
 Code comments are mostly in Azerbaijani. Comments in English are fine too.
 
 Only add assets you are allowed to share, and credit them. No photos of real people.
+
+By opening a pull request you agree to release your contribution under the [MIT License](LICENSE).
