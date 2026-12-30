@@ -15,14 +15,14 @@ export class Checker {
   }
 
   reset() {
-    [this.pos.x, this.pos.z] = C.spawn; this.yaw = -Math.PI / 2; this.state = S.PATROL; this.path = []; this.seen = 0; this.lost = 0; this.timer = 0; this.repath = 0; this.habits.clear(); this.checked.clear(); this.desk = this.hunch = this.hold = null; this.bend = 0; this.hunt = this.silent = this.slow = false; this.typing = this.exitPace = 0; this.grace = 0; this.warp = null; this.warpIn = 0; this.ambushIn = 35; this.look = null; this.grab = false; this.viewer = null; this.model.reset(); this.pause = 0; this.last = { ...this.pos }; this.sees = false; this.room = null; this.group.visible = true; this.sync(0, 0);
+    this.puppet = false; [this.pos.x, this.pos.z] = C.spawn; this.yaw = -Math.PI / 2; this.state = S.PATROL; this.path = []; this.seen = 0; this.lost = 0; this.timer = 0; this.repath = 0; this.habits.clear(); this.checked.clear(); this.desk = this.hunch = this.hold = null; this.bend = 0; this.hunt = this.silent = this.slow = false; this.typing = this.exitPace = 0; this.grace = 0; this.stun = 0; this.warp = null; this.warpIn = 0; this.ambushIn = 35; this.look = null; this.grab = false; this.viewer = null; this.model.reset(); this.pause = 0; this.last = { ...this.pos }; this.sees = false; this.room = null; this.group.visible = true; this.sync(0, 0);
   }
 
   go(x, z) { this.path = this.nav.path(this.pos.x, this.pos.z, x, z); }
 
   // Səs eşitdi. loud >= 100 bütün binada eşidilir
   hear(x, z, radius) {
-    if (this.warp || this.state === S.CHASE || Math.hypot(x - this.pos.x, z - this.pos.z) > radius) return;
+    if (this.puppet || this.warp || this.stun > 0 || this.state === S.CHASE || Math.hypot(x - this.pos.x, z - this.pos.z) > radius) return;
     if (this.state === S.INVESTIGATE_NOISE && Math.hypot(x - this.last.x, z - this.last.z) < 1.5) return;
     this.desk = null; this.state = S.INVESTIGATE_NOISE; this.last = { x, z }; this.pause = 0; this.go(x, z); this.bus.emit(EV.CHECKER_ALERT, { strength: radius >= 100 ? 1 : .5 });
   }
@@ -30,7 +30,7 @@ export class Checker {
   canSee(p) {
     if (p.hidden) return false;
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz);
-    if (d > (p.light ? C.viewLit : C.viewDark)) return false;
+    if (d > (p.lit ? C.viewLit : C.viewDark)) return false;
     if (d > C.senseRadius && (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / d < C.viewCos) return false;
     return this.nav.los(this.pos.x, 2.05, this.pos.z, p.pos.x, p.y - .1, p.pos.z);
   }
@@ -40,7 +40,7 @@ export class Checker {
 
   // Masanın altını yoxlamağa gedir
   inspect(desk) {
-    if (this.hunt || this.warp || this.desk === desk || (this.state === S.CHASE && this.sees)) return false;
+    if (this.hunt || this.warp || this.stun > 0 || this.desk === desk || (this.state === S.CHASE && this.sees)) return false;
     if (this.state === S.CHASE) this.bus.emit(EV.PLAYER_LOST); this.state = S.INVESTIGATE_NOISE; this.desk = desk; this.bend = 0; this.last = { x: desk.x, z: desk.z }; this.go(desk.x, desk.z); this.bus.emit(EV.CHECKER_ALERT, { strength: .6 }); return true;
   }
 
@@ -67,7 +67,7 @@ export class Checker {
   startHunt(player, exit) {
     const p = player.pos, N = this.nav, mine = N.length(p.x, p.z, exit.x, exit.z); let best = null, score = 1e9;
     for (const [x, z] of WAYPOINTS) { const d = N.length(x, z, p.x, p.z); if (d < 11 || d > 30 || N.clear(x, z, p.x, p.z)) continue; const k = Math.abs(d - 15) + Math.max(0, mine + 5 - N.length(x, z, exit.x, exit.z)) * 3; if (k < score) { score = k; best = [x, z]; } }
-    if (best) [this.pos.x, this.pos.z] = best; this.grace = best ? .8 : 3.5; this.warp = null; this.hunt = true; this.silent = false; this.desk = this.hunch = this.hold = null; this.state = S.CHASE; this.repath = 0; this.path = []; this.bus.emit(EV.PLAYER_SPOTTED);
+    if (best) [this.pos.x, this.pos.z] = best; this.grace = best ? .8 : 3.5; this.stun = 0; this.warp = null; this.hunt = true; this.silent = false; this.desk = this.hunch = this.hold = null; this.state = S.CHASE; this.repath = 0; this.path = []; this.bus.emit(EV.PLAYER_SPOTTED);
   }
   // Çıxış terminalı ilk dəfə açılanda sürəti elə seçir ki, əmri yazmağa ən azı typeTime saniyə qalsın
   atExit(open, player) { if (open && !this.exitPace) this.exitPace = Math.min(C.hunt * .4, this.nav.length(this.pos.x, this.pos.z, player.pos.x, player.pos.z) / C.typeTime); this.typing = open ? this.exitPace : 0; }
@@ -80,7 +80,7 @@ export class Checker {
 
   // Kamera oyunçunu tapdı: ya piyada gəlir, ya da yaxındakı görünməyən nöqtəyə sıçrayır. 'jump' | 'walk' | null
   summon(player) {
-    if (this.hunt || this.warp || this.state === S.CHASE) return null; const p = player.pos, N = this.nav, mine = N.length(this.pos.x, this.pos.z, p.x, p.z); this.last = { x: p.x, z: p.z }; this.desk = this.hunch = null; this.state = S.INVESTIGATE_NOISE; this.pause = 0;
+    if (this.hunt || this.warp || this.stun > 0 || this.state === S.CHASE) return null; const p = player.pos, N = this.nav, mine = N.length(this.pos.x, this.pos.z, p.x, p.z); this.last = { x: p.x, z: p.z }; this.desk = this.hunch = null; this.state = S.INVESTIGATE_NOISE; this.pause = 0;
     if (this.warpIn <= 0 && mine > 16 && Math.random() < CFG.pod.jump) {
       const spots = WAYPOINTS.filter(([x, z]) => { const d = N.length(x, z, p.x, p.z); return d > 9 && d < 16 && !N.clear(x, z, p.x, p.z); });
       if (spots.length) { this.warp = { t: 0, to: spots[Math.random() * spots.length | 0], done: false }; this.warpIn = 40; this.path = []; this.bus.emit(EV.CHECKER_WARP, true); return 'jump'; }
@@ -93,6 +93,25 @@ export class Checker {
     this.path = []; this.seen = 0; this.look = null; this.sync(dt, 0); if (w.t >= 1) { this.warp = null; this.sync(0, 0); this.go(this.last.x, this.last.z); } return 0;
   }
 
+  // Elektroşoker: donur, görmür, eşitmir və tutmur. Ayılanda atəşin gəldiyi yeri axtarır (son qaçışda yenə qovur)
+  zap(sec, player) {
+    if (this.warp || this.stun > 0) return false; const chased = this.state === S.CHASE && !this.hunt; this.stun = sec; this.path = []; this.seen = this.lost = this.pause = this.repath = 0; this.desk = this.hunch = this.hold = null; this.last = { x: player.pos.x, z: player.pos.z };
+    if (!this.hunt) { this.state = S.SEARCH; this.timer = C.searchTime; } if (chased) this.bus.emit(EV.PLAYER_LOST); return true;
+  }
+  stunned(dt) { this.stun -= dt; this.sees = this.silent = false; this.look = null; this.sync(dt, 0); return 0; }
+
+  // Dostun səsini təqlid edir: olduğu koridorda susub səsə gələni gözləyir
+  lure(player) {
+    if (this.state !== S.PATROL || this.hunt || this.warp || this.stun > 0) return false; const { x, z } = this.pos, p = player.pos, d = Math.hypot(p.x - x, p.z - z);
+    if (d < 8 || d > 26 || !roomAt(x, z)?.id.startsWith('cor') || this.nav.clear(x, z, p.x, p.z)) return false; const q = this.nav.path(x, z, p.x, p.z)[0]; if (!q) return false;
+    this.spot = { x, z, yaw: Math.atan2(q.x - x, q.z - z) }; this.state = S.AMBUSH; this.timer = rnd(12, 17); this.path = []; this.seen = 0; return true;
+  }
+  // Tam qaranlıqda gözləri görünsün deyə oyunçunun yaxınlığından keçir, amma birbaşa üstünə gəlmir
+  drift(player) {
+    if (this.hunt || this.warp || this.stun > 0 || this.state === S.CHASE || this.state === S.INVESTIGATE_NOISE) return; const p = player.pos, k = ([x, z]) => Math.abs(Math.hypot(x - p.x, z - p.z) - 8);
+    this.state = S.PATROL; this.ambushIn = Math.max(this.ambushIn, CFG.dark + 5); this.go(...WAYPOINTS.reduce((a, b) => k(b) < k(a) ? b : a));
+  }
+
   startPatrol(player, far) {
     this.desk = null; if (!far && this.ambushIn <= 0 && Math.random() < C.ambush && this.ambush(player)) return;
     this.state = S.PATROL; const d = ([x, z]) => Math.hypot(x - player.pos.x, z - player.pos.z), pick = () => WAYPOINTS[Math.random() * WAYPOINTS.length | 0];
@@ -101,7 +120,7 @@ export class Checker {
   }
 
   update(dt, player) {
-    if (this.hunt) return this.chaseDown(dt, player);
+    if (this.stun > 0) return this.stunned(dt); if (this.hunt) return this.chaseDown(dt, player);
     this.ambushIn -= dt; this.warpIn -= dt; if (this.warp) return this.warping(dt); if (this.hunch && (this.hunch.t -= dt) <= 0) { if (player.desk === this.hunch.desk) this.inspect(this.hunch.desk); this.hunch = null; }
     const sees = this.sees = this.canSee(player), d = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
     this.seen = sees ? this.seen + dt * (d < 4 ? 2 : 1) : Math.max(0, this.seen - dt);
@@ -143,6 +162,13 @@ export class Checker {
     const a = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)); this.yaw += a * (1 - Math.exp(-(this.state === S.CHASE ? 10 : 5) * dt)); this.sync(dt, moved);
   }
 
+  // Co-op: başqa oyunçunun hesabladığı vəziyyəti təqlid edir
+  mirror(dt, s, look, viewer) {
+    const far = Math.hypot(s.x - this.pos.x, s.z - this.pos.z) > 4, k = far ? 1 : Math.min(1, dt * 12), dx = (s.x - this.pos.x) * k, dz = (s.z - this.pos.z) * k; this.pos.x += dx; this.pos.z += dz;
+    this.yaw += Math.atan2(Math.sin(s.a - this.yaw), Math.cos(s.a - this.yaw)) * Math.min(1, dt * 10); this.state = s.s; this.stun = s.st ? 1 : 0; this.hunt = !!s.h; this.silent = !!s.q; this.look = look; this.viewer = viewer; this.path = [];
+    this.sync(dt, far ? 0 : Math.hypot(dx, dz)); if (this.stepped && !this.silent) this.bus.emit(EV.CHECKER_STEP);
+  }
+
   // Yol üzrə hərəkət və dönmə (açılış səhnəsi də bunu işlədir)
   follow(dt, speed, watch = null) { // watch: gözünü çəkmədiyi oyunçu
     let left = speed * dt, moved = 0;
@@ -157,5 +183,5 @@ export class Checker {
   }
 
   // Görünüş və animasiya checker-model.js-dədir
-  sync(dt, moved) { this.stepped = this.model.update(dt, moved, { x: this.pos.x, z: this.pos.z, yaw: this.yaw, state: this.state, look: this.look, grab: this.grab, quiet: this.silent, bend: !!this.desk && this.bend > 0, viewer: this.viewer, warp: this.warp ? Math.max(0, 1 - Math.abs(this.warp.t - .5) * 2) : 0 }); }
+  sync(dt, moved) { this.stepped = this.model.update(dt, moved, { x: this.pos.x, z: this.pos.z, yaw: this.yaw, state: this.state, look: this.look, grab: this.grab, quiet: this.silent, bend: this.stun > 0 || !!this.desk && this.bend > 0, viewer: this.viewer, warp: this.warp ? Math.max(0, 1 - Math.abs(this.warp.t - .5) * 2) : this.stun > 0 ? .04 + Math.random() * .1 : 0 }); }
 }

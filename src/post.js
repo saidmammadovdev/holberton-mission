@@ -7,6 +7,7 @@ import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { CFG } from './config.js';
+import { AO_LAYER } from './occlusion.js';
 
 const Film = {
   name: 'FilmShader',
@@ -35,6 +36,8 @@ export class Post {
     const c = this.composer = new EffectComposer(renderer, rt); c.addPass(new RenderPass(scene, camera));
     // Künc kölgələnməsi yarım ayırdetmədə hesablanır
     const ao = this.ao = new GTAOPass(scene, camera, 4, 4); const size = ao.setSize.bind(ao); ao.setSize = (w, h) => size(Math.max(2, w >> 1), Math.max(2, h >> 1));
+    // Səhnənin ikinci çəkilişi: yalnız iri obyektlər, kölgə xəritələri isə artıq hazırdır
+    const draw = ao._renderOverride.bind(ao); ao._renderOverride = (r, ...a) => { const mask = camera.layers.mask, shadow = r.shadowMap.autoUpdate; camera.layers.set(AO_LAYER); r.shadowMap.autoUpdate = false; draw(r, ...a); camera.layers.mask = mask; r.shadowMap.autoUpdate = shadow; };
     ao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 8 }); ao.blendIntensity = CFG.post.ao; c.addPass(ao);
     c.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), CFG.post.bloom, .55, .78));
     c.addPass(new OutputPass()); c.addPass(this.film = new ShaderPass(Film));

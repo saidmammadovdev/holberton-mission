@@ -18,10 +18,36 @@ The game is available in Azerbaijani and English and picks your browser's langua
 | Mouse | look around |
 | Shift | run (makes noise) |
 | E | use, open, hide under a desk |
+| 1 2 3 4 | choose an item (or mouse wheel) |
+| Left click or Q | use the item |
 | Space | hold your breath while hiding, skip the intro |
 | F | flashlight |
+| Tab | map (not on Nightmare) |
 | M | sound off |
 | Esc | pause |
+
+## Items
+
+| Slot | Item | What it does |
+|---|---|---|
+| 1 | Stun gun | freezes The Checker for a few seconds, up to 7 m away. It lies next to the README screen with 2 shots; cartridges add more |
+| 2 | Rubber duck | throw it and The Checker goes to the sound. You can pick it up again |
+| 3 | Coffee | run very fast for 5 seconds. You can carry 3 |
+| 4 | USB stick | turns the wall cameras off for 20 seconds |
+
+The flashlight runs on a battery, so turn it off when you do not need it and look for new batteries. There is also one key card, which opens one locked door.
+
+## Things to know
+
+- If The Checker catches you and the stun gun is charged, fire while it lifts you. This works once per game.
+- "Help me!" from a corridor is sometimes your friend and sometimes The Checker. The fake voice crackles.
+- After the second Green Check everything goes dark for 20 seconds. Only The Checker's eyes stay visible.
+- Some monitors write to you. Type your name in the menu to see it there; it stays in your browser.
+- There are different endings: leave alone, save your friend, or find out what happened to the man from the intro.
+
+## Co-op (early)
+
+Choose **Play together**, create a room and share its code; 2 to 4 players. You share the map, Green Checks, doors and items, and the Checker hunts all of you. Single player needs no server. To run your own server see [server/README.md](server/README.md).
 
 ## Run locally
 

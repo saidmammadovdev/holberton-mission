@@ -12,6 +12,7 @@
 <canvas id="game"></canvas>
 <div id="danger" class="fx"></div>
 <div id="hide-veil" class="fx"></div>
+<div id="fade" class="fx"></div>
 
 <div id="hud" hidden>
   <div id="timer" role="timer">05:00</div>
@@ -21,6 +22,21 @@
   <div id="cross"></div>
   <div id="prompt-wrap" hidden><kbd>E</kbd> <span id="prompt"></span></div>
   <div id="message" role="status"></div>
+  <div id="gear">
+    <p><strong id="gear-name"></strong> <span id="gear-use" hidden></span></p>
+    <ol>
+      <li data-kind="gun"><kbd>1</kbd><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h22v3h4v2h-4v3H15l-2 9H6l2-9H3z" fill="currentColor"/></svg><b></b></li>
+      <li data-kind="duck"><kbd>2</kbd><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 4a6 6 0 0 1 6 6c0 2-.8 3-.8 4.4 0 1.300 1.300 1.900 3.800 1.900 3.500 0 5.500-1.300 8-3.300.6 8.500-3.500 15-11.500 15C9 28 5 24.500 5 20c0-3 1.500-4.500 1.500-6.500L2 12l3.300-3A6 6 0 0 1 11 4z" fill="currentColor"/></svg><b></b></li>
+      <li data-kind="coffee"><kbd>3</kbd><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h16l1 4H7zM8 10h16l-2 18H10z" fill="currentColor"/></svg><b></b></li>
+      <li data-kind="usb"><kbd>4</kbd><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 3h10v8h3v18H8V11h3zM13.500 6v3h1.500V6zM17 6v3h1.500V6z" fill="currentColor" fill-rule="evenodd"/></svg><b></b></li>
+    </ol>
+  </div>
+  <div id="status">
+    <p id="cams"></p>
+    <p id="card-have" hidden><svg viewBox="0 0 32 22" width="28" height="19" aria-hidden="true"><path d="M2 1h28v20H2zM5 10h7v6H5zM16 11h11v2H16zM16 15h8v2h-8z" fill="currentColor" fill-rule="evenodd"/></svg> <span data-t="hud.card">Key card</span></p>
+    <div id="torch"><p><kbd>F</kbd> <span data-t="hud.torch">Flashlight</span> <span id="torch-num">100%</span></p><div class="track"><div id="torch-fill"></div></div></div>
+  </div>
+  <canvas id="map" hidden></canvas>
   <div id="stamina"><span id="stamina-label">Stamina</span><div class="track"><div id="stamina-fill"></div></div></div>
 </div>
 
@@ -45,7 +61,7 @@
   <h1><span>Holberton:</span> Mission</h1>
   <p class="lead" data-t="menu.lead">You are alone on campus at night. Get out before 00:00!</p>
   <ol class="steps"><li data-t="menu.step1">Find 3 Green Checks. The red arrow shows the way.</li><li data-t="menu.step2">Go to the exit and type the command on the screen.</li><li data-t="menu.step3">The Checker is looking for you. If it gets close, hide under a desk.</li></ol>
-  <button id="start" disabled>Loading...</button>
+  <div class="actions"><button id="start" disabled>Loading...</button><button id="coop" class="ghost" data-t="mp.open" disabled>Play together (2-4)</button></div>
   <div class="cols">
   <div class="slot"></div>
   <dl class="keys">
@@ -53,13 +69,40 @@
     <div><dt><kbd data-t="set.sens">Mouse</kbd></dt><dd data-t="key.look">look around</dd></div>
     <div><dt><kbd>Shift</kbd></dt><dd data-t="key.run">run (makes noise)</dd></div>
     <div><dt><kbd>E</kbd></dt><dd data-t="key.use">take, open, hide</dd></div>
+    <div><dt><kbd>1</kbd> - <kbd>4</kbd></dt><dd data-t="key.slot">choose an item</dd></div>
+    <div><dt><kbd>Q</kbd></dt><dd data-t="key.item">use the item (or left click)</dd></div>
     <div><dt><kbd>Space</kbd></dt><dd data-t="key.breath">hold your breath while hiding</dd></div>
     <div><dt><kbd>F</kbd></dt><dd data-t="key.light">flashlight</dd></div>
+    <div><dt><kbd>Tab</kbd></dt><dd data-t="key.map">map</dd></div>
     <div><dt><kbd>M</kbd></dt><dd data-t="key.mute">sound off</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd data-t="key.pause">pause</dd></div>
   </dl>
   </div>
 </main>
+
+<section id="lobby" class="screen" hidden>
+  <h2 data-t="mp.title">Co-op</h2>
+  <div id="mp-enter">
+    <p class="lead" data-t="mp.lead">Create a room or join with a code. Choose your name and difficulty below.</p>
+    <button id="mp-create" data-t="mp.create">Create room</button>
+    <div class="actions"><input id="mp-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code"><button id="mp-join" class="ghost" data-t="mp.join">Join room</button></div>
+  </div>
+  <div id="mp-room" hidden>
+    <p><span data-t="mp.code">Room code</span>: <strong id="mp-roomcode"></strong></p>
+    <ul id="mp-list"></ul>
+    <p id="mp-hint"></p>
+    <div class="actions"><button id="mp-ready"></button><button id="mp-start" data-t="mp.start">Start game</button><button id="mp-leave" class="ghost" data-t="mp.leave">Leave room</button></div>
+  </div>
+  <p id="mp-status" role="status"></p>
+  <button id="mp-close" class="ghost" data-t="mp.close">Back</button>
+  <div class="slot"></div>
+</section>
+
+<section id="enter" class="screen" hidden>
+  <h2 data-t="mp.go">Everyone is ready</h2>
+  <p class="lead" data-t="mp.golead">Click the button to enter the campus.</p>
+  <button id="enter-go" data-t="mp.enter">Enter</button>
+</section>
 
 <section id="pause" class="screen" hidden>
   <h2 data-t="pause.title">Paused</h2>
@@ -70,6 +113,7 @@
 </section>
 
 <section id="win" class="screen end win" hidden>
+  <p id="win-secret" data-t="win.secret" hidden>Secret ending</p>
   <h2 id="win-title">100% Passed.</h2>
   <p class="lead" id="win-lead">Go home and sleep.</p>
   <p id="win-time"></p>
@@ -88,6 +132,7 @@
 <div hidden><form id="settings">
   <fieldset><legend data-t="set.lang">Language</legend><label><input type="radio" name="lang" value="az"><span lang="az">Azərbaycanca</span></label><label><input type="radio" name="lang" value="en"><span lang="en">English</span></label></fieldset>
   <fieldset><legend data-t="set.level">Difficulty (from the next game)</legend><label><input type="radio" name="level" value="easy"><span data-t="level.easy">Easy</span></label><label><input type="radio" name="level" value="normal"><span data-t="level.normal">Normal</span></label><label><input type="radio" name="level" value="nightmare"><span data-t="level.nightmare">Nightmare</span></label><p id="level-note"></p></fieldset>
+  <label><span data-t="set.name">Name</span><input type="text" name="who" maxlength="12" autocomplete="off" spellcheck="false"></label>
   <label><span data-t="set.sens">Mouse</span><input type="range" name="sens" min="0.2" max="3" step=".05"><output></output></label>
   <label><span data-t="set.bright">Brightness</span><input type="range" name="bright" min="0.5" max="2.5" step=".05"><output></output></label>
   <label><span data-t="set.volume">Sound</span><input type="range" name="volume" min="0" max="1.25" step=".05"><output></output></label>

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { STATE as S } from './config.js';
 import { checkerFace } from './textures.js';
 import { loadModel } from './checker-glb.js';
-import { V, at, box, rod, limb, blob, shard, kit } from './biotech.js';
+import { V, at, box, rod, limb, blob, shard, kit, fuse } from './biotech.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils, TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -90,15 +90,15 @@ export class CheckerModel {
     // Boyundakı ekran: "0%", təqibdə "FAIL"
     this.faces = { zero: checkerFace('0%'), fail: checkerFace('FAIL'), glitch: checkerFace(null) };
     this.screen = new THREE.Mesh(at(new THREE.PlaneGeometry(.17, .085), .02, .674, .217, .25, .1, .06), new THREE.MeshBasicMaterial({ map: this.faces.zero, color: new THREE.Color(4, 4, 4), fog: false })); torso.add(this.screen);
-    this.flesh = torso.children.map(c => c.material).find(m => m?.emissiveMap);
+    this.flesh = fuse(body, new THREE.Sphere(V(0, 1.2, 0), 2.2)).flesh; // 50 hissə -> material sayı qədər mesh
 
     // Linzalardan çıxan qırmızı projektor. Kölgə salır, ona görə divardan keçmir
     this.beam = new THREE.SpotLight(0xff1a30, 130, 17, .46, .55, 1.35); this.beam.position.set(0, .04, .27); this.beam.target.position.set(0, -.21, 5); h.add(this.beam, this.beam.target);
-    this.beam.castShadow = true; const sh = this.beam.shadow; sh.mapSize.set(512, 512); sh.camera.near = .12; sh.camera.far = 17; sh.bias = -.003; sh.normalBias = .02; sh.autoUpdate = false;
+    this.beam.castShadow = true; const sh = this.beam.shadow; sh.mapSize.set(512, 512); sh.camera.near = .2; sh.camera.far = 17; sh.bias = -.0005; /* böyük bias uzaqda işığı divardan keçirirdi */ sh.normalBias = .02; sh.autoUpdate = false;
     this.glow = new THREE.PointLight(0xff1838, 12, 8, 1.6); this.glow.position.set(-.35, 2.25, -.75); this.group.add(this.glow);
   }
 
-  reset() { this.t = rnd(0, 50); this.phase = 0; this.rage = this.hunt = this.still = this.hush = this.duck = this.warp = this.bump = this.slip = 0; this.yaw = this.pitch = 0; this.twitchIn = 2; this.twitch = 0; this.frame = 0; this.speed = 0; for (const g of this.tails) g.userData.a = g.userData.v = 0; }
+  reset() { this.t = rnd(0, 50); this.phase = 0; this.rage = this.hunt = this.still = this.hush = this.duck = this.warp = this.bump = this.slip = 0; this.yaw = this.pitch = 0; this.twitchIn = 2; this.twitch = 0; this.frame = 0; this.shadowEvery = 1; this.raise = this.cut = this.hoist = 0; this.eyes = 1; this.speed = 0; for (const g of this.tails) g.userData.a = g.userData.v = 0; }
 
   // moved: bu kadrda getdiyi metr; look: {x, y, z} və ya null; warp: 0..1 teleport dağılması. Ayaq yerə dəyəndə true qaytarır
   update(dt, moved, { x, z, yaw, state, look, grab, viewer, quiet, bend, warp = 0 }) {
@@ -117,11 +117,12 @@ export class CheckerModel {
     this.aim(dt, x, z, yaw, look, rage, hunt, jerk);
 
     const mat = this.screen.material; mat.map = tw ? this.faces.glitch : rage > .5 || this.still > .5 || (hunt > .5 && t % 1.6 < .5) ? this.faces.fail : this.faces.zero; mat.color.setScalar(4 * lit);
-    const eye = lit * (tw ? rnd(.2, 1.6) : 1) * (1 + rage * .5); for (const l of this.lenses) { l.material.color.setRGB(...l.userData.tint).multiplyScalar(eye); l.children[0].material.color.setRGB(9, 1.6, 1.4).multiplyScalar(eye); l.children[0].scale.setScalar(lerp(1 + Math.sin(t * 1.3) * .15, 1.6, rage)); }
+    const eye = (this.eyes > 1 ? 1 : lit * (tw ? rnd(.2, 1.6) : 1)) * (1 + rage * .5) * this.eyes; // eyes: tam qaranlıqda ekspozisiyanın azalmasını əvəz edir
+    for (const l of this.lenses) { l.material.color.setRGB(...l.userData.tint).multiplyScalar(eye); l.children[0].material.color.setRGB(9, 1.6, 1.4).multiplyScalar(eye); l.children[0].scale.setScalar(lerp(1 + Math.sin(t * 1.3) * .15, 1.6, rage)); }
     this.flesh.emissiveIntensity = (.8 + Math.sin(t * lerp(2.2, 7, rage)) * .45 + rage * .8) * lerp(1, .15, this.hush) + warp * 5; // damarlar nəbz kimi vurur
     this.glow.intensity = (12 + Math.sin(t * 7) * 1.4 + rage * 4) * lit; this.beam.intensity = (tw ? rnd(.1, 1.3) : 1) * lerp(130, 220, rage) * lit;
     // Uzaqda kölgə xəritəsi seyrək çəkilir
-    const near = !viewer || Math.hypot(viewer.x - x, viewer.z - z) < 20; this.beam.shadow.needsUpdate = near || this.frame++ % 10 === 0;
+    const near = !viewer || Math.hypot(viewer.x - x, viewer.z - z) < 20; this.beam.shadow.needsUpdate = this.frame++ % (near ? this.shadowEvery : 10) === 0;
     return stepped;
   }
 
@@ -139,9 +140,17 @@ export class CheckerModel {
     l.a.rotation.set(lerp(-.2 + lag * .62 * go, -1.38 + lag * .22 + grip, out) + jerk(.5), 0, lerp(-.14, -.18, out)); l.b.rotation.x = lerp(-.34 - Math.max(0, -lag) * .4 * go, -.2 - grip, out); l.h.rotation.set(lerp(.15, -.5, out), 0, jerk(.8));
     // Bıçaqlı qol az və kəskin tərpənir: gəzəndə yerə yaxın sürünür, təqibdə zərbə üçün qalxır, tutanda enir
     const raise = rage * (1 - still); r.a.rotation.set(ratchet(lerp(lerp(-.1 - lag * .2 * go, -.95 - lag * .18, raise), -1.5, still), .11) + jerk(.3), 0, .16 + raise * .18); r.b.rotation.x = ratchet(lerp(lerp(-.42, -1.75, raise), -.5, still), .11); r.h.rotation.set(lerp(.1, .45, raise), 0, jerk(.5));
+    // Açılış səhnəsi: raise qolu geri çəkir, cut bıçağı irəli keçirir, hoist yuxarı qaldırıb saxlayır (hamısı 0..1). Bucaqlar yerə görədir, gövdənin əyilməsi çıxılır
+    if (this.raise) {
+      const u = this.raise, d = this.cut, h = this.hoist, pick = (w, s, l) => lerp(lerp(w, s, d), l, h); this.torso.rotation.x = lerp(this.torso.rotation.x, pick(.05, .28, .1), u); this.torso.rotation.y *= 1 - u * .8;
+      r.a.rotation.x = lerp(r.a.rotation.x, pick(.55, -.42, -.95) - this.torso.rotation.x, u); r.a.rotation.z *= 1 - u; r.b.rotation.x = lerp(r.b.rotation.x, pick(-1.9, -1.1, -1.08), u); r.h.rotation.x *= 1 - u;
+    }
     // Kabellər: yaylı rəqqas
     for (const [i, g] of this.tails.entries()) { const u = g.userData, want = -this.torso.rotation.x * .9 + this.speed * .09; u.v += ((want - u.a) * u.k - u.v * 3.4 + bump * 9 + jerk(160)) * Math.min(dt, .05); u.a += u.v * Math.min(dt, .05); u.a = clamp(u.a, -1.2, 1.2); g.rotation.set(u.a, 0, -this.torso.rotation.z + Math.sin(psi + i) * .13 * go); }
   }
+
+  // Bıçağın ortası dünya koordinatında
+  grip(out) { const h = this.arms[1].h; h.updateWorldMatrix(true, false); return h.localToWorld(out.set(0, -.4, .02)); }
 
   // Baş bədəndən asılı olmadan hədəfə yavaş-yavaş çevrilir; hədəf yoxdursa koridoru tarayır
   aim(dt, x, z, yaw, look, rage, hunt, jerk) {

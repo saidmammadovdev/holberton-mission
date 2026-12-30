@@ -1,0 +1,19 @@
+[Unit]
+Description=Holberton: Mission co-op server
+After=network.target
+
+[Service]
+User=holberton
+WorkingDirectory=/opt/holberton-mp
+ExecStart=/usr/bin/node index.js
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=2
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

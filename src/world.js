@@ -5,7 +5,8 @@ import { FRIENDS } from './story.js';
 import * as SF from './surface.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
-import { SIZE, T, DOOR_H, ROOMS, WALLS, FURNITURE, COFFEE_SPOTS, EXIT, CLUE, DOORS, SIDE_DOORS, solidSpans, roomAt } from './layout.js';
+import { itemModel, worldMaterials, flatten } from './item-models.js';
+import { SIZE, T, DOOR_H, ROOMS, WALLS, FURNITURE, COFFEE_SPOTS, LOST_PHONE, GUN_SPOT, EXIT, CLUE, DOORS, SIDE_DOORS, solidSpans, roomAt } from './layout.js';
 
 const H = SIZE.h;
 // Əyri monitor (kampusdakı geniş əyri ekranlar kimi)
@@ -87,7 +88,9 @@ const chair = (b, x, z, ry, seat = 'orange') => b.instance('chair:' + seat, (p) 
   p.cyl(.025, .025, .34, 0, .28, 0, 'black', 6); for (const a of [0, 1.05, 2.09]) p.box(.54, .035, .05, 0, .09, 0, 'black', { ry: a });
   for (const s of [-1, 1]) { p.box(.04, .2, .04, s * .26, .58, -.02, 'black'); p.box(.06, .03, .26, s * .26, .69, .02, 'black'); }
 }, x, 0, z, ry);
+export const MONITORS = []; // oyunçuya yaza bilən ekranlar: whisper.js
 const monitor = (b, x, y, z, ry, scr) => {
+  if (scr !== 's_clue' && (x || z)) MONITORS.push({ x, y: y + .36, z, ry, size: 1 });
   b.instance('monitor', (p) => { p.geo(MON_BACK, 0, .36, 0, 'black'); p.box(.05, .22, .04, 0, .1, -.03, 'black'); p.cyl(.13, .13, .015, 0, .008, 0, 'black', 14); }, x, y, z, ry);
   b.instance('screen:' + scr, (p) => p.geo(MON_FRONT, 0, .36, 0, scr), x, y, z, ry);
 };
@@ -205,13 +208,15 @@ export function buildWorld(scene) {
 
   // Açılış səhnəsinin canlı ekranı oyunçunun öz monitorunu örtür; panikada bütün ekranlar qızarır
   const liveTex = TX.liveScreen(), panicTex = TX.panic(), runTex = TX.runScreen(), mine = new THREE.Mesh(MON_FRONT, new THREE.MeshBasicMaterial({ map: liveTex })); mine.position.set(12.87, 1.11, 8.13 - .006); mine.rotation.y = Math.PI; mine.visible = false; scene.add(mine);
+  const phoneTex = TX.lostPhone(), whisperTex = TX.whisperScreen(), whisper = { draw: whisperTex.draw, mesh: new THREE.Mesh(MON_FRONT, new THREE.MeshBasicMaterial({ map: whisperTex, fog: false })) }; whisper.mesh.visible = false; scene.add(whisper.mesh);
+  MONITORS.push({ x: 30, y: 1.75, z: 15.2, ry: 0, size: 6.37 }); // tədbir zalının böyük ekranı
   const scr = TX.SCREENS.map(k => mats['s_' + k]), base = scr.map(m => ({ map: m.map, color: m.color.clone() }));
   const live = {
-    warm(r) { r.initTexture(panicTex); r.initTexture(liveTex); r.initTexture(runTex); },
+    warm(r) { r.initTexture(panicTex); r.initTexture(liveTex); r.initTexture(runTex); r.initTexture(phoneTex); r.initTexture(whisperTex); },
     // Yaşıl Çeklərdən sonra. 1: hamısı "[ 0% ] RUN" olur, 2: yenidən sönüb-yanır və nəbz kimi vurur
     haunt(level) { this.level = level; this.from = null; if (!level) this.panic(false); else for (const m of scr) m.map = runTex; },
     pulse(t) { if (!this.level) return; this.from ??= t; const e = t - this.from, k = e < 1 ? ((e * 6 | 0) % 2 ? 1.5 : .02) : this.level > 1 ? 1 + Math.sin(t * 3.2) * .55 : 1.05; for (const m of scr) m.color.setScalar(k); },
-    relabel() { TX.repaintClue(base[TX.SCREENS.indexOf('clue')].map); },
+    relabel() { TX.repaintPhone(phoneTex); TX.repaintClue(base[TX.SCREENS.indexOf('clue')].map); },
     show(on) { mine.visible = on; this.panic(false); },
     blackout() { for (const m of scr) m.color.setScalar(.01); },
     panic(on) { scr.forEach((m, i) => { m.map = on ? panicTex : base[i].map; if (on) m.color.setScalar(1.3); else m.color.copy(base[i].color); }); },
@@ -232,6 +237,7 @@ export function buildWorld(scene) {
   for (const l of [...DOORS, ...SIDE_DOORS]) {
     const g = gates[l.id] = new THREE.Group(), leaf = g.userData.leaf = new THREE.Group(), off = l.side ? l.side * (T / 2 + .02) : 0; g.position.set(l.x, 0, l.z); g.rotation.y = l.dir === 'x' ? 0 : Math.PI / 2; g.add(leaf); scene.add(g);
     const parts = { gray: [], black: [], metal: [], led: [] }, frame = [], box = (to, w, h, d, x, y, z) => to.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z + off)), put = (geo, mat, to) => { const o = new THREE.Mesh(mergeGeometries(geo), mat); o.castShadow = o.receiveShadow = mat !== ledMat; to.add(o); };
+    if (!l.side) box(parts.black, 2, DOOR_H, .02, 0, DOOR_H / 2, 0); // qanadların arasındakı çatdan işıq keçməsin
     for (const s of [-1, 1]) box(parts.gray, .985, DOOR_H - .02, .06, s * .5, DOOR_H / 2, 0);
     if (l.side) { for (const s of [-1, 1]) box(frame, .07, DOOR_H + .07, .09, s * 1.03, DOOR_H / 2 + .03, 0); box(frame, 2.13, .07, .09, 0, DOOR_H + .035, 0); put(frame, mats.black, g); const hole = new THREE.Mesh(new THREE.PlaneGeometry(2, DOOR_H), new THREE.MeshBasicMaterial({ color: 0, fog: false })); hole.rotation.y = Math.PI; hole.position.set(0, DOOR_H / 2, l.side * (T / 2 + .012)); g.add(hole); }
     for (const f of l.side ? [l.side] : [-1, 1]) { for (const s of [-1, 1]) { box(parts.black, .16, .75, .012, s * .32, 1.6, f * .034); box(parts.metal, .62, .045, .05, s * .5, 1.02, f * .06); } box(parts.black, .1, .16, .03, .12, 1.25, f * .045); box(parts.led, .035, .035, .012, .12, 1.29, f * .066); }
@@ -246,6 +252,11 @@ export function buildWorld(scene) {
     cup.position.y = .06; band.position.y = .06; band.scale.set(1.04, 1, 1.04); lid.position.y = .125; mesh.add(cup, band, lid); mesh.position.set(x, y, z); scene.add(mesh);
     items.push({ type: 'coffee', mesh, x, y: y + .06, z, label: 'do.coffee' });
   }
+  const kit = worldMaterials(), gear = (type) => {
+    const mesh = new THREE.Group(), src = new THREE.Group(), m = itemModel(type, kit); src.add(m); if (type === 'gun') { m.rotation.z = Math.PI / 2; m.position.y = .026; mesh.rotation.y = .5; } else mesh.rotation.y = items.length * 1.9;
+    mesh.add(...flatten(src).children); mesh.traverse(o => { o.castShadow = o.receiveShadow = true; }); scene.add(mesh); items.push({ type, mesh, x: 0, y: 0, z: 0, label: 'do.' + type });
+  };
+  for (const type of ['gun', 'cell', 'cell', 'duck', 'duck', 'duck', 'torch', 'torch', 'torch', 'torch', 'usb', 'usb', 'card']) gear(type);
   for (const l of [...DOORS, ...SIDE_DOORS]) items.push({ type: 'locked', id: l.id, x: l.x, y: 1.2, z: l.z, w: l.dir === 'x' ? 2 : .3, d: l.dir === 'x' ? .3 : 2, name: l.name, label: 'do.locked' });
   items.push({ type: 'terminal', x: 0, y: 0, z: 0, label: 'do.terminal' }, { type: 'exit', x: EXIT.x, y: EXIT.y, z: EXIT.z, label: 'do.exit' }, { type: 'exit', shape: 'door', x: 22, y: 1.2, z: 32.8, label: 'do.exit' }, { type: 'clue', x: CLUE.x, y: CLUE.y, z: CLUE.z, label: 'do.clue' });
   for (const f of FURNITURE) if (f.hide) items.push({ type: 'hide', x: f.x, y: .6, z: f.z, w: f.w, d: f.d, label: 'do.hide' });
@@ -260,11 +271,15 @@ export function buildWorld(scene) {
     mesh.rotation.y = i * 1.7; scene.add(mesh); items.push({ type: 'trace', friend: i, mesh, x: 0, y: 0, z: 0, label: 'do.trace' });
   });
 
+  // Aparılan adamın telefonu və özü (lost.js)
+  { const mesh = new THREE.Group(), add = (geo, mat, y, rx) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.x = rx; mesh.add(m); }; add(new THREE.BoxGeometry(.1, .012, .19), mats.black, .006, 0); add(new THREE.PlaneGeometry(.09, .175), new THREE.MeshBasicMaterial({ map: phoneTex, color: new THREE.Color(1.6, 1.6, 1.6), fog: false }), .0135, -Math.PI / 2); mesh.rotation.y = -.5; scene.add(mesh); items.push({ type: 'phone', mesh, x: 0, y: 0, z: 0, label: 'do.trace' }); }
+  items.push({ type: 'lost', x: 0, y: 1, z: 0, off: true, label: 'do.lost' });
+
   return {
-    gates,
+    gates, term, whisper, monitors: MONITORS,
     arrange(plan) {
       const put = (i, p) => { i.x = p.x; i.y = p.y; i.z = p.z; i.mesh.position.set(p.x, p.y, p.z); }, of = (t) => items.filter(i => i.type === t);
-      of('check').forEach((i, k) => put(i, plan.checks[k])); of('trace').forEach((i, k) => put(i, plan.traces[k])); of('coffee').forEach((i, k) => { put(i, plan.coffees[k]); i.y += .06; });
+      of('check').forEach((i, k) => put(i, plan.checks[k])); of('trace').forEach((i, k) => put(i, plan.traces[k])); put(of('phone')[0], LOST_PHONE); for (const [type, at] of [['coffee', plan.coffees], ['gun', [GUN_SPOT]], ['cell', plan.cells], ['duck', plan.ducks], ['torch', plan.torches], ['usb', plan.usbs], ['card', plan.cards]]) of(type).forEach((i, k) => { put(i, at[k]); i.y += .06; i.mesh.rotation.x = 0; });
       const t = plan.terminal; Object.assign(items.find(i => i.type === 'terminal'), { x: t.x, y: t.y, z: t.z }); term.position.set(t.mx, t.my, t.mz); term.rotation.y = t.ry;
       for (const i of of('locked')) { const side = SIDE_DOORS.some(d => d.id === i.id); i.off = !side && !plan.locks.includes(i.id); gates[i.id].visible = !i.off; gates[i.id].userData.leaf.visible = true; }
     },

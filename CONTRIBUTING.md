@@ -32,9 +32,17 @@ Keep a PR to one change and say how you tried it. Do not commit `dist/`; the dep
 |---|---|
 | `src/config.js`, `settings.js` | balance numbers and difficulty levels |
 | `src/layout.js`, `world.js` | rooms, walls, furniture, the 3D scene |
+| `src/portals.js`, `occlusion.js` | hides what is behind walls; add new moving objects with `occ.addMover` in `main.js` |
 | `src/checker.js` | how The Checker behaves |
 | `src/checker-model.js`, `biotech.js` | how it looks and moves |
 | `src/biopods.js` | corridor cameras |
+| `src/items.js`, `gear.js`, `item-models.js` | the items in slots 1 to 4 |
+| `src/caught.js` | the scene when The Checker catches you, and the stun gun escape |
+| `src/lost.js`, `companion.js`, `story.js` | the man from the intro, friends who follow you, their names and texts |
+| `src/whisper.js` | monitors that write to the player |
+| `server/` | the co-op WebSocket server |
+| `src/net.js`, `coop.js`, `mates.js` | the connection, the lobby and the other players |
+| `src/map.js` | the Tab map |
 | `src/player.js`, `main.js` | the player and the game loop |
 | `src/i18n.js` | all on-screen text; add every key in both `az` and `en` |
 

@@ -7,13 +7,14 @@ const LOOKS = [
   { hoodie: 0xb98a35, pants: 0x2a2f3a, skin: 0xe0ac88, hair: 0x100c0a },
   { hoodie: 0x1f5a5e, pants: 0x1b1d22, skin: 0xbd8159, hair: 0x15100c, long: true },
   { hoodie: 0xb9b5ad, pants: 0x262a33, skin: 0xd39b75, hair: 0x3a2415, phones: true },
+  { hoodie: 0xd8d4c8, pants: 0x30343f, skin: 0xd6a27c, hair: 0x1a120d }, // introda koridorda qovulan
 ];
 const mix = THREE.MathUtils.lerp;
 
 export class Friend {
   constructor(scene, look) {
     const L = LOOKS[look], mat = (c, r = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), cloth = mat(L.hoodie), pants = mat(L.pants), skin = mat(L.skin, .65), hair = mat(L.hair, .8), dark = mat(0x0d0e10, .5);
-    const g = this.group = new THREE.Group(), hips = this.hips = new THREE.Group(); g.add(hips);
+    const g = this.group = new THREE.Group(); g.rotation.order = 'YXZ'; const hips = this.hips = new THREE.Group(); g.add(hips);
     const add = (geo, m, x, y, z, p) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     const torso = this.torso = new THREE.Group(); hips.add(torso);
     add(new THREE.CapsuleGeometry(.165, .27, 4, 12), cloth, 0, .29, 0, torso).scale.set(1.08, 1, .74);
@@ -36,15 +37,24 @@ export class Friend {
     scene.add(g); g.visible = false; this.phase = Math.random() * 6; this.reset(0, 0, 0);
   }
 
-  reset(x, z, yaw) { this.x = x; this.z = z; this.yaw = this.want = yaw; this.stand = 0; this.t = 0; this.walk = 0; this.path = null; this.pace = 4.7; this.stay = false; this.gait = 1; this.typing = true; this.talk = false; this.look = 0; this.lookNow = 0; this.nod = .14; this.nodNow = .14; this.fear = 0; }
+  reset(x, z, yaw) { this.x = x; this.z = z; this.yaw = this.want = yaw; this.stand = 0; this.t = 0; this.walk = 0; this.path = null; this.pace = 4.7; this.stay = false; this.gait = 1; this.typing = true; this.talk = false; this.look = 0; this.lookNow = 0; this.nod = .14; this.nodNow = .14; this.fear = 0; this.lean = this.leanNow = this.hang = this.lift = 0; this.to = null; }
 
+  // Yalnız qara siluet kimi görünsün: fənər də üzünü işıqlandırmır
+  shade(on) {
+    if (!this.colors) { this.colors = new Map(); this.group.traverse(o => { if (o.isMesh) this.colors.set(o.material, o.material.color.clone()); }); }
+    for (const [m, c] of this.colors) { m.color.copy(c); if (on) m.color.multiplyScalar(.012); }
+  }
+
+  // lean: büdrəyəndə qabağa əyilmə; hang (0..1) və lift (metr): havadan asılı qalır (açılış səhnəsi)
   // look: başın bədənə nisbətən bucağı
   run(path) { this.path = path; this.typing = this.talk = false; this.look = 0; }
   get gone() { return this.path && !this.path.length; }
 
   update(dt, onStep) {
     this.t += dt; const t = this.t + this.phase; let moved = 0;
-    if (this.path) {
+    if (this.to) { // şəbəkədən idarə olunan avatar
+      const d = Math.hypot(this.to.x - this.x, this.to.z - this.z); if (d > .002) moved = d; this.x = this.to.x; this.z = this.to.z; this.want = this.to.yaw; this.stand += (this.to.stand - this.stand) * Math.min(1, dt * 8);
+    } else if (this.path) {
       this.stand = Math.min(1, this.stand + dt * 3.2);
       let left = this.stand > .55 ? this.pace * dt : 0;
       while (left > 1e-5 && this.path.length) { const p = this.path[0], dx = p.x - this.x, dz = p.z - this.z, l = Math.hypot(dx, dz); if (l < .03) { this.path.shift(); continue; } const s = Math.min(l, left); this.x += dx / l * s; this.z += dz / l * s; left -= s; moved += s; this.want = Math.atan2(dx, dz); }
@@ -63,7 +73,11 @@ export class Friend {
       const d = i ? 1 : -1, key = this.typing ? Math.max(0, Math.sin(t * (13 + i * 2.7) + i * 2)) * .09 : 0;
       l.a.rotation.set(mix(-.62, d * s * 1.05 - .1, k), 0, mix(-d * .12, d * .1, k)); l.b.rotation.x = mix(-.98 + key, -1.5, k); // əl klaviaturada
     });
-    this.legs.forEach((l, i) => { const d = i ? -1 : 1; l.a.rotation.x = mix(-1.5, d * s * .95 - .25, k); l.b.rotation.x = mix(1.5, .35 + Math.max(0, -d * Math.cos(this.walk)) * 1.25, k); });
+    this.legs.forEach((l, i) => { const d = i ? -1 : 1; l.a.rotation.x = mix(-1.5, d * s * .95 - .25, k); l.b.rotation.x = mix(1.5, .35 + Math.max(0, -d * Math.cos(this.walk)) * 1.25 * this.gait, k); });
+    this.leanNow = mix(this.leanNow, this.lean, 1 - Math.exp(-10 * dt)); const h = this.hang, sway = Math.sin(t * 2.3) * .07; this.group.rotation.x = this.leanNow * (1 - h) + sway * h; if (!h) return;
+    this.group.position.y = this.lift; this.torso.rotation.x = mix(this.torso.rotation.x, .22, h); this.head.rotation.x = mix(this.head.rotation.x, .55, h); // baş sinəyə düşür, əl-ayaq sallanır
+    this.arms.forEach((l, i) => { l.a.rotation.x = mix(l.a.rotation.x, -.3 - sway * (i ? 2 : 1), h); l.b.rotation.x = mix(l.b.rotation.x, -.2, h); });
+    this.legs.forEach((l, i) => { const kick = this.fear * Math.sin(t * 11 + i * 3) * .3; l.a.rotation.x = mix(l.a.rotation.x, (i ? -.12 : .04) - sway * 1.5 + kick, h); l.b.rotation.x = mix(l.b.rotation.x, (i ? .4 : .22) + Math.max(0, kick), h); });
   }
 }
 

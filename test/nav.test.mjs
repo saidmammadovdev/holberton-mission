@@ -10,6 +10,9 @@ import { TEXT, detect } from '../src/i18n.js';
 import { FRIENDS } from '../src/story.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { LookFilter } from '../src/look.js';
+import { Inventory, aimed, toss } from '../src/items.js';
+import { Portals, GW, GH } from '../src/portals.js';
+import { Lost } from '../src/lost.js';
 import { STAGES, isPush } from '../src/puzzles.js';
 
 const nav = new Nav();
@@ -24,8 +27,8 @@ const seeded = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>
 test('400 təsadüfi plan: hər hədəfə çatmaq olur, terminal otağı tələ deyil, vaxt çatır', () => {
   const seen = new Set();
   for (let s = 0; s < 400; s++) {
-    const p = makePlan(seeded(s)); nav.setLocks(p.locks); seen.add(p.checks.map(c => c.x).join() + p.terminal.room + p.locks); assert.equal(p.coffees.length, 5); assert.equal(p.traces.length, 5); assert.equal(p.locks.length, 3);
-    const door = L.SIDE_DOORS.find(d => d.id === p.rescue.door), all = [...p.checks, p.terminal, L.EXIT, L.CLUE, ...p.coffees, ...p.traces, { x: door.x, z: door.z - .3 }];
+    const p = makePlan(seeded(s)); nav.setLocks(p.locks); seen.add(p.checks.map(c => c.x).join() + p.terminal.room + p.locks); assert.equal(p.coffees.length, 5); assert.equal(p.traces.length, 5); assert.equal(p.lost.length, 2); assert.notEqual(p.lost[0].room, p.lost[1].room); assert.equal(p.cells.length, 2); assert.deepEqual([p.ducks, p.torches, p.usbs, p.cards].map(a => a.length), [3, 4, 2, 1]); assert.equal(p.locks.length, 3);
+    const door = L.SIDE_DOORS.find(d => d.id === p.rescue.door), all = [...p.checks, p.terminal, L.EXIT, L.CLUE, ...p.coffees, ...p.traces, L.GUN_SPOT, ...p.cells, ...p.ducks, ...p.torches, ...p.usbs, ...p.cards, L.LOST_PHONE, ...p.lost, { x: door.x, z: door.z - .3 }];
     for (const t of all) { const e = nav.path(L.START.x, L.START.z, t.x, t.z).at(-1); assert.ok(e && Math.hypot(e.x - t.x, e.z - t.z) < CFG.player.reach - .2 && nav.clear(e.x, e.z, t.x, t.z), JSON.stringify([s, t, e, p.locks])); }
     for (const [x, z] of L.WAYPOINTS) assert.ok(nav.path(...CFG.checker.spawn, x, z).length, `${s}: ${x},${z}`);
     assert.ok(exitsLeft(p.locks)[p.terminal.room] >= 2); let a = L.START, total = 0; for (const t of [...p.checks, p.terminal, L.EXIT]) { total += len(nav.path(a.x, a.z, t.x, t.z), a); a = t; }
@@ -84,7 +87,7 @@ test('dillər: eyni açarlar, eyni boşluqlar, istifadə olunan hər açar var',
   const { az, en } = TEXT, holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join(); assert.deepEqual(Object.keys(az).sort(), Object.keys(en).sort());
   for (const k in en) { assert.ok(az[k] && en[k], k); assert.equal(holes(az[k]), holes(en[k]), k); } for (const f of FRIENDS) assert.ok(f.az && f.en);
   const root = new URL('../', import.meta.url), html = readFileSync(new URL('index.html', root), 'utf8'), used = [...html.matchAll(/data-t="([^"]+)"/g)].map(m => m[1]);
-  for (const f of readdirSync(new URL('src', root))) if (f.endsWith('.js') && f !== 'i18n.js') { const src = readFileSync(new URL('src/' + f, root), 'utf8'); used.push(...[...src.matchAll(/'((?:menu|goal|do|bar|tip|msg|warn|term|task|say|win|lose|clue|note|level|set|key)\.\w+)'/g)].map(m => m[1])); }
+  for (const f of readdirSync(new URL('src', root))) if (f.endsWith('.js') && f !== 'i18n.js') { const src = readFileSync(new URL('src/' + f, root), 'utf8'); used.push(...[...src.matchAll(/'((?:menu|goal|do|bar|tip|msg|warn|term|task|say|win|lose|clue|note|level|set|key|gear|use|got|hud|mp)\.\w+)'/g)].map(m => m[1])); }
   for (const k of used) assert.ok(k in en, k); for (const r of L.ROOMS) assert.ok('room.' + r.id in en, r.id); assert.ok(used.length > 70);
 });
 test('dil brauzerə görə seçilir', () => {
@@ -94,4 +97,41 @@ test('dil brauzerə görə seçilir', () => {
 test('divar kameraları: bərk divardadır, qabağı koridordur, plan sayı və məsafəni saxlayır', () => {
   nav.setLocks([]); for (const p of L.POD_SPOTS) { const dx = Math.sin(p.ry), dz = Math.cos(p.ry), room = L.roomAt(p.x + dx * .7, p.z + dz * .7); assert.ok(nav.hits(p.x - dx * .1, p.z - dz * .1, .02), JSON.stringify(p)); assert.ok(room?.id.startsWith('cor'), JSON.stringify(p)); assert.ok(nav.los(p.x + dx * .3, 2.3, p.z + dz * .3, p.x + dx * 1.4, 1.4, p.z + dz * 1.4)); }
   for (const n of [5, 7, 9]) for (let s = 0; s < 80; s++) { const ids = makePlan(seeded(s), n).pods; assert.equal(ids.length, n, `${n}/${s}`); for (const a of ids) for (const b of ids) if (a !== b) assert.ok(Math.hypot(L.POD_SPOTS[a].x - L.POD_SPOTS[b].x, L.POD_SPOTS[a].z - L.POD_SPOTS[b].z) >= 6); }
+});
+
+test('cib: götürmə, hədd və avtomatik seçim', () => {
+  const b = new Inventory(); assert.ok(b.take({ type: 'coffee' })); assert.equal(b.held, 'coffee'); assert.ok(b.take({ type: 'cell' })); assert.ok(!b.has('gun')); assert.ok(b.take({ type: 'gun' })); assert.equal(b.charge, 3); assert.equal(b.held, 'coffee');
+  assert.ok(!b.take({ type: 'cell' })); b.take({ type: 'coffee' }); b.take({ type: 'coffee' }); assert.ok(!b.take({ type: 'coffee' })); b.select(4); assert.equal(b.held, 'gun'); b.select(-1); assert.equal(b.held, 'usb');
+  assert.ok(!b.card && b.take({ type: 'card' }) && b.card); assert.equal(b.coffee, 3); b.take({ type: 'usb' }); assert.equal(b.count('usb'), 1);
+});
+test('şoker yalnız nişan alınan və yaxın hədəfə dəyir', () => {
+  const eye = { x: 0, y: 1.65, z: 0 }, hit = (dir, at) => aimed(eye, dir, at, 7, .6), f = { x: 0, y: 0, z: 1 };
+  assert.ok(hit(f, { x: .3, z: 5 })); assert.ok(!hit(f, { x: 1, z: 5 })); assert.ok(!hit(f, { x: 0, z: 8 })); assert.ok(!hit(f, { x: 0, z: -3 })); assert.ok(!hit({ x: 0, y: .8, z: .6 }, { x: 0, z: 5 }));
+});
+test('atılan ördək dayanır, bir dəfə səs salır və binadan çıxmır', () => {
+  nav.setLocks(['lab', 'event-s']); for (const [x, z] of [...L.WAYPOINTS, [L.START.x, L.START.z]]) for (let a = 0; a < 6.28; a += .4) for (const up of [-3, 1.6, 6]) {
+    const b = { x, y: 1.5, z, vx: Math.cos(a) * 8.5, vy: up, vz: Math.sin(a) * 8.5 }; let n = 0; for (let i = 0; i < 400 && !b.rest; i++) n += toss(b, nav.colliders, .05);
+    assert.ok(b.rest && n === 1 && L.roomAt(b.x, b.z), JSON.stringify(b));
+  } nav.setLocks([]);
+});
+
+test('aparılan adam: telefon -> siluet yox olur -> ikinci yerdə tapılır', () => {
+  nav.setLocks([]); const [a, b] = L.LOST_SPOTS, fig = { group: {}, reset() { }, update() { }, shade() { } }, item = {}, lamp = {}, player = { pos: { x: a.x - 6, z: a.z }, dir: { x: 1, z: 0 }, dips: 0, dip() { this.dips++; } };
+  const m = new Lost({ figure: fig, lamp, nav, audio: { vanish() { } }, item, onMove() { } }), run = (n) => { let hit = 0; for (let i = 0; i < n; i++) hit += m.update(.05, player); return hit; };
+  m.arrange([a, b]); assert.equal(run(40), 0); assert.ok(item.off && !fig.group.visible); m.next(); assert.ok(fig.group.visible && item.off); assert.equal(run(60), 0); // uzaqdan baxanda qalır
+  player.pos.x = a.x - 4; player.dir.x = -1; assert.equal(m.stage, 1); player.dir.x = 1; assert.equal(run(60), 1); assert.equal(player.dips, 1); assert.ok(m.stage === 2 && !item.off && item.x === b.x && fig.group.visible); assert.equal(run(200), 0);
+  m.arrange([a, b]); assert.ok(m.stage === 0 && item.off && lamp.on === 0);
+});
+
+test('occlusion: görünən heç bir xana gizlənmir, gizlənən də çoxdur', () => {
+  const P = new Portals(), rnd = seeded(7); let seen = 0, shown = 0, all = 0;
+  for (const locks of [[], ['lab', 'event-s', 'kitchen-n'], ['peer-e', 'event-w']]) {
+    nav.setLocks(locks); const walls = nav.colliders.filter(c => c.h === 3.4 && !L.FURNITURE.some(f => Math.abs(f.x - (c.x0 + c.x1) / 2) < .01 && Math.abs(f.z - (c.z0 + c.z1) / 2) < .01)), old = nav.colliders; nav.colliders = walls;
+    for (let k = 0; k < 160; k++) {
+      const r = L.ROOMS[rnd() * L.ROOMS.length | 0], x = r.x0 + .3 + rnd() * (r.x1 - r.x0 - .6), z = r.z0 + .3 + rnd() * (r.z1 - r.z0 - .6), see = P.update(x, z, locks);
+      for (let i = 0; i < 500; i++) { const a = rnd() * GW, b = rnd() * GH, c = (b | 0) * GW + (a | 0); if (P.room[c] < 0) continue; all++; if (see[c]) shown++; if (!nav.clear(x, z, a, b)) continue; seen++; assert.ok(see[c], JSON.stringify([x, z, a, b, locks])); }
+    }
+    nav.colliders = old;
+  }
+  nav.setLocks([]); assert.ok(seen > 5000 && shown / all < .6, `${seen} ${shown / all}`);
 });

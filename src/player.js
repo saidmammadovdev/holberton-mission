@@ -19,10 +19,18 @@ export class Player {
   reset() {
     this.pos.x = START.x; this.pos.z = START.z; this.vel.x = this.vel.z = 0;
     this.camera.rotation.set(0, START.yaw, 0, 'YXZ');
-    this.stamina = 100; this.rest = 0; this.exhausted = false; this.coffee = 0; this.light = true; this.hidden = null; this.y = P.height; this.bob = 0; this.sprinting = false; this.moving = false; this.noise = 0; this.air = 1; this.holding = this.gasp = this.rush = false; this.choke = 0; this.stress = 0; this.desk = null;
+    this.stamina = 100; this.rest = 0; this.exhausted = false; this.coffee = 0; this.light = true; this.hidden = null; this.y = P.height; this.bob = 0; this.sprinting = false; this.moving = false; this.noise = 0; this.air = 1; this.holding = this.gasp = this.rush = false; this.choke = 0; this.stress = 0; this.desk = null; this.battery = this.power = 1; this.dimT = 0; this.dead = false;
     this.sync(0); this.aim.copy(this.camera.position).add(this.dir); this.camera.updateMatrixWorld();
   }
 
+  get lit() { return this.light && !this.dead && this.battery > 0; } // dead: tam qaranlıqda fənər də işləmir
+  dip(sec) { this.power = .04; this.dimT = sec; }
+  // Yalnız yananda xərclənir. Son 20%-də zəifləyib əsir; bitəndə çox zəif işıq qalır ki, oyunçu tam kor olmasın
+  drain(dt) {
+    if (this.light && !this.dead) this.battery = Math.max(0, this.battery - dt / P.torch);
+    const b = this.battery, top = b > .2 ? 1 : .17 + b * 3; if ((this.dimT -= dt) <= 0) { const dip = b < .2 && Math.random() < .35; this.power = top * (dip ? .25 : 1); this.dimT = dip ? .05 + Math.random() * .08 : .1 + Math.random() * .7; }
+  }
+  refill() { if (this.battery > .9) return false; this.battery = Math.min(1, this.battery + P.refill); this.dimT = 0; return true; }
   toggleLight() { this.light = !this.light; this.audio.flashlight(); }
   drink() { this.coffee = P.coffeeTime; this.stamina = 100; this.exhausted = false; this.audio.sip(); }
   hide(item) { this.desk = item; this.air = 1; this.choke = 0; this.hidden = { x: this.pos.x, z: this.pos.z }; this.pos.x = item.x; this.pos.z = item.z; this.vel.x = this.vel.z = 0; this.wasLight = this.light; this.light = false; this.audio.rustle(); }
@@ -36,7 +44,7 @@ export class Player {
   }
 
   update(dt, frozen) {
-    this.breathe(dt);
+    this.breathe(dt); this.drain(dt);
     const k = this.input.keys; let ix = 0, iz = 0;
     if (!frozen && !this.hidden) {
       ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); iz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0);
@@ -72,6 +80,6 @@ export class Player {
     // Göz uyğunlaşması: yaxın səthə baxanda şüa zəifləyir ki, divar və qapı ağarıb itməsin
     const v = this.dir, flat = Math.hypot(v.x, v.z) || 1e-6, wall = this.nav.ray(this.pos.x, this.pos.z, v.x / flat, v.z / flat, 12) / flat, ground = v.y < -.05 ? cam.position.y / -v.y : 12, desk = this.nav.tabletop(cam.position.x, cam.position.y, cam.position.z, v, 20) * .6; // ağ masa xalçadan qat-qat parlaqdır
     const near = Math.max(.028, Math.min(1, (Math.min(wall, ground, desk) / 6) ** 1.6)); this.near = dt ? this.near + (near - this.near) * (1 - Math.exp(-9 * dt)) : near;
-    this.flash.intensity = this.light ? CFG.light.flash.intensity * this.near : 0; this.flash.shadow.autoUpdate = this.light; // sönülü fənər kölgə xəritəsi çəkdirmir
+    this.flash.intensity = this.light && !this.dead ? CFG.light.flash.intensity * this.near * this.power : 0; this.flash.shadow.autoUpdate = this.light && !this.dead; // sönülü fənər kölgə xəritəsi çəkdirmir
   }
 }

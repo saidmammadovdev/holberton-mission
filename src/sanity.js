@@ -11,7 +11,7 @@ export class Sanity {
 
   update(dt, player, checker, lights, busy) {
     const d = Math.hypot(checker.pos.x - player.pos.x, checker.pos.z - player.pos.z), chase = checker.state === STATE.CHASE;
-    const lit = player.light || lights.tubes.some(l => l.mode !== 'dead' && (l.x - player.pos.x) ** 2 + (l.z - player.pos.z) ** 2 < 12);
+    const lit = player.lit || lights.tubes.some(l => l.mode !== 'dead' && (l.x - player.pos.x) ** 2 + (l.z - player.pos.z) ** 2 < 12);
     this.dark = !lit && !player.hidden; // masanın altı sığınacaqdır, qaranlıq orada qorxutmur
     const up = (this.dark ? C.dark : 0) + Math.max(0, 1 - d / C.near) * C.monster + (chase ? C.chase : 0);
     this.value = Math.max(0, Math.min(1, this.value + (up * C.rate || -C.calm) * dt)); this.audio.stress(dt, player.hidden ? Math.max(this.value, .3) : this.value, player.holding);

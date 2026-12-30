@@ -40,9 +40,11 @@ export class Audio {
     // Siren: LFO tonu qaldırıb-endirir
     this.wail = c.createGain(); this.wail.gain.value = 0; { const o = c.createOscillator(), l = c.createOscillator(), a = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 520; l.frequency.value = .37; a.gain.value = 190; f.type = 'lowpass'; f.frequency.value = 1300; l.connect(a).connect(o.frequency); o.connect(f).connect(this.wail).connect(this.out); o.start(); l.start(); }
     this.pod = this.emitter(2.4, 1); // divar kamerasının siqnalı
+    this.toy = this.emitter(3, 1); // atılan ördək
     this.ghost = this.emitter(1.7, 1.2); // yalançı səslər
+    this.voice = this.emitter(3.2, .85); this.voice.cut = 1500; // qışqıran dost: divar arxasından da sözlər seçilir
     this.ring = c.createGain(); this.ring.gain.value = 0; this.ring.connect(this.out); this.osc(6350, 'sine', .6, this.ring); this.osc(6388, 'sine', .4, this.ring); // qulaq cingiltisi
-    this.spots = [this.ghost, this.monster, ...this.lamps, this.server, this.term, this.vend, this.hinge, this.crowd];
+    this.spots = [this.ghost, this.monster, ...this.lamps, this.server, this.term, this.vend, this.hinge, this.crowd, this.toy, this.voice];
   }
   sampleLoop(buf, vol) { const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = vol; s.connect(g).connect(this.out); s.start(); return { rate: s.playbackRate, gain: g.gain }; }
   // Fayl varsa çalır və true qaytarır; yoxdursa çağıran tərəf sintez edir
@@ -60,7 +62,7 @@ export class Audio {
   place(e, x, y, z) { e.x = x; e.z = z; const p = e.pan; if (p.positionX) { const t = this.ctx.currentTime; p.positionX.setTargetAtTime(x, t, .03); p.positionY.setTargetAtTime(y, t, .03); p.positionZ.setTargetAtTime(z, t, .03); } else p.setPosition(x, y, z); }
   occlude(e, blocked) {
     if (e.blocked === blocked) return; e.blocked = blocked; const t = this.ctx.currentTime;
-    e.lp.frequency.setTargetAtTime(blocked ? MUFFLED : OPEN, t, .09); e.wall.gain.setTargetAtTime(blocked ? .7 : 1, t, .09);
+    e.lp.frequency.setTargetAtTime(blocked ? e.cut || MUFFLED : OPEN, t, .09); e.wall.gain.setTargetAtTime(blocked ? .7 : 1, t, .09);
   }
   osc(freq, type, vol, dest) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = vol; o.connect(g).connect(dest); o.start(); return g.gain; }
   loop(freq, type, q, vol, dest) { const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol; s.connect(f).connect(g).connect(dest); s.start(0, Math.random()); return g.gain; }
@@ -124,6 +126,31 @@ export class Audio {
   podAlert(x, z) { if (!this.ctx) return; this.place(this.pod, x, 2.3, z); for (let i = 0; i < 4; i++) { this.tone(1760, .11, .4, 'square', 1740, i * .24, this.pod.in); this.tone(1175, .11, .4, 'square', 1160, .12 + i * .24, this.pod.in); } this.tone(70, .9, .4, 'sine', 38); }
   // Teleport: rəqəmsal cırıltı canavarın yerindən gəlir
   warp(out) { if (!this.ctx) return; const d = this.monster.in; for (let i = 0; i < 6; i++) this.tone(200 + Math.random() * 2400, .05, .3, 'square', 90, i * .06, d); this.tone(out ? 900 : 60, .45, .6, 'sawtooth', out ? 50 : 700, 0, d); this.noise(2600, .4, .7, 'bandpass', 1.5, d); }
+  // Açılış səhnəsi: bıçağın havanı yarması, boğuq zərbə və paslı porşenin qaldırması, Checker-in yerindən gəlir
+  swing() { if (!this.ctx) return; const d = this.monster.in; this.noise(1500, .24, 1.6, 'bandpass', 1.4, d); this.tone(620, .22, .25, 'triangle', 150, 0, d); }
+  blow() { if (!this.ctx) return; const d = this.monster.in; this.noise(230, .3, 3, 'lowpass', 1, d); this.tone(82, .5, .7, 'sine', 26); this.tone(1900, .5, .12, 'triangle', 1400, .02, d); this.play('jumpscare', .3, .7); }
+  hoist() { if (!this.ctx) return; const d = this.monster.in; for (let i = 0; i < 7; i++) this.tone(170 + i * 16, .09, .5, 'sawtooth', 110 + i * 14, i * .1, d); this.noise(700, .8, .5, 'bandpass', 3, d); this.tone(44, 1.1, .4, 'sine', 58); }
+  // "Kömək edin!!!": formant sintezi. Hər hissə: [müddət, F1, F2, F3, səs, ton, partlayış]. fake: Checker-in təqlidi, səs pillələnir və rəqəmsal cızıldayır
+  cry(x, z, fake, pitch = 1, lang = 'en') {
+    if (!this.ctx) return; const c = this.ctx, e = this.voice, t0 = c.currentTime + .06; this.place(e, x, 1.5, z);
+    const say = lang === 'az' ? [[.05, 450, 1500, 2350, 0, 300, 1], [.2, 450, 1550, 2350, 1, 330], [.07, 260, 1050, 2200, .4, 350], [.2, 760, 1650, 2500, 1, 400], [.09, 600, 1800, 2500, 0, 400, 1], [.2, 520, 1950, 2650, 1, 450], [.05, 300, 1900, 2600, .15, 440, 1], [.62, 330, 2300, 3000, 1, 470], [.24, 260, 1500, 2500, .35, 340]]
+      : [[.08, 550, 1800, 2500, .12, 320, 1], [.24, 560, 1850, 2550, 1, 390], [.1, 380, 1050, 2600, .6, 400], [.08, 300, 900, 2300, 0, 400, 1], [.08, 260, 1050, 2200, .4, 400], [.75, 320, 2300, 3000, 1, 460]];
+    const o = c.createOscillator(), vib = c.createOscillator(), depth = c.createGain(), amp = c.createGain(), mix = c.createGain(), air = c.createBufferSource(), airG = c.createGain(), out = c.createGain(); out.gain.value = 2.1; o.type = 'sawtooth'; vib.frequency.value = 6.3; depth.gain.value = 11; vib.connect(depth).connect(o.frequency); air.buffer = this.noiseBuf; air.loop = true; airG.gain.value = .16; o.connect(amp); air.connect(airG).connect(amp); amp.gain.setValueAtTime(0, t0);
+    const F = [1, .75, .4].map((v, i) => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 6 + i * 3; g.gain.value = v; amp.connect(f).connect(g).connect(mix); return f; }); let t = t0;
+    for (const [d, a, b, k, v, p, pop] of say) { [a, b, k].forEach((h, i) => F[i].frequency.setTargetAtTime(h * (pitch > 1 ? 1.1 : 1), t, .022)); o.frequency.setTargetAtTime(p * pitch * (.98 + Math.random() * .04), t, .04); amp.gain.setTargetAtTime(v, t, v ? .025 : .012); if (pop) this.burst(t, b, e.in); t += d; }
+    amp.gain.setTargetAtTime(0, t, .06); const end = t + .4;
+    if (fake) { const s = c.createWaveShaper(), n = 7; s.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.round((i / 511.5 - 1) * n) / n); mix.connect(s).connect(out); for (const at of [.02, .46, .9, 1.32, 1.68]) for (let i = 0; i < 3; i++) this.tone(900 + Math.random() * 1500, .022, .32, 'square', 300, .06 + at + i * .03, e.in); } else mix.connect(out);
+    out.connect(e.in); for (const n of [o, vib, air]) { n.start(t0); n.stop(end); }
+  }
+  burst(t, freq, dest) { const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.5; g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), .06); }
+  vanish(x, z) { if (!this.ctx) return; const e = this.ghost; this.place(e, x, 1.2, z); this.noise(700, .5, .9, 'bandpass', 1.2, e.in); this.tone(190, .7, .5, 'sine', 48, 0, e.in); }
+  buzz() { for (const d of [0, .32]) this.tone(150, .2, .22, 'square', 148, d); } // telefon titrəyir
+  fall() { this.noise(210, .22, .9); this.tone(72, .25, .7, 'sine', 34); this.rustle(); }
+  dawn() { [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 1.9, .1, 'triangle', f, i * .24)); } // gizli sonluq
+  camsOff() { for (let i = 0; i < 4; i++) this.tone(1300 - i * 260, .12, .22, 'square', 1200 - i * 270, i * .11); this.tone(120, .7, .3, 'sine', 40, .4); }
+  unlock(x, z) { this.tone(1500, .08, .25, 'square'); this.tone(2000, .12, .25, 'square', 2000, .11); this.creak(x, z); }
+  zap() { this.noise(3800, .4, .6, 'highpass'); this.noise(900, .16, .7, 'bandpass', 1.2); for (let i = 0; i < 9; i++) this.tone(110 + Math.random() * 90, .035, .3, 'square', 60, i * .04); }
+  squeak(x, y, z) { if (!this.ctx) return; this.place(this.toy, x, y, z); const d = this.toy.in; for (let i = 0; i < 3; i++) { this.tone(820, .1, .8, 'triangle', 1500, i * .3, d); this.tone(1450, .13, .7, 'triangle', 700, i * .3 + .1, d); } }
   exhale(v) { if (!this.ctx) return; this.sigh(620, .3 + v, .1 + v * .7, 0); if (v > .3) this.sigh(1100, .45, .3, .75); }
   stress(dt, v, holding) {
     if (!this.ctx) return; const k = Math.max(0, (v - .2) / .8); this.ring.gain.setTargetAtTime(k * k * .03, this.ctx.currentTime, .4);

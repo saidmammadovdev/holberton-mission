@@ -10,6 +10,7 @@ export class Nav {
 
   // Kilidlər dəyişəndə toqquşma, görmə və yol xəritəsi birlikdə yenilənir
   setLocks(ids) {
+    this.locks = ids;
     this.colliders = [...this.base, ...DOORS.filter(d => ids.includes(d.id)).map(lockCollider)];
     this.blocked = new Uint8Array(W * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++)

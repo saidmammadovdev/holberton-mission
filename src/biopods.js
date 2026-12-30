@@ -24,8 +24,10 @@ export class Biopods {
     });
   }
 
+  disable(sec) { this.down = sec; for (const p of this.pods) p.k = 0; }
+
   arrange(ids) {
-    this.active = null; this.pods.forEach((p, i) => {
+    this.down = 0; this.active = null; this.pods.forEach((p, i) => {
       const s = POD_SPOTS[ids[i]]; p.on = !!s; p.g.visible = p.on; p.lamp.mode = p.on ? 'steady' : 'dead'; p.k = p.cool = p.yaw = 0; if (!s) return;
       p.g.position.set(s.x, HEIGHT, s.z); p.g.rotation.y = p.ry = s.ry; p.x = s.x + Math.sin(s.ry) * OUT; p.z = s.z + Math.cos(s.ry) * OUT; p.lamp.x = s.x + Math.sin(s.ry) * .7; p.lamp.z = s.z + Math.cos(s.ry) * .7;
     });
@@ -35,15 +37,15 @@ export class Biopods {
 
   // Skan dolanda həmin kameranı qaytarır. this.scan: 0..1, ən dolu skan; this.close: yaxında görünən kamera var
   update(dt, player, scanning = true) {
-    this.t += dt; this.scan = 0; this.close = false; let hit = null; this.flesh.emissiveIntensity = 1 + Math.sin(this.t * 2.6) * .6;
+    this.t += dt; this.scan = 0; this.close = false; let hit = null; this.down = Math.max(0, this.down - dt); const dead = this.down > 0; // USB söndürüb this.flesh.emissiveIntensity = 1 + Math.sin(this.t * 2.6) * .6;
     for (const p of this.pods) {
       if (!p.on) continue; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz); p.g.visible = d < 24;
-      const vis = d < P.range + 1 && this.sees(p, player), to = wrap(Math.atan2(dx, dz) - p.ry), ready = p.cool <= 0 && scanning, inCone = vis && Math.abs(wrap(to - p.yaw)) < P.half; if (vis) this.close = true;
+      const vis = d < P.range + 1 && this.sees(p, player), to = wrap(Math.atan2(dx, dz) - p.ry), ready = p.cool <= 0 && scanning && !dead, inCone = vis && Math.abs(wrap(to - p.yaw)) < P.half; if (vis && !dead) this.close = true;
       p.cool -= dt; p.k = clamp(p.k + (ready && inCone ? dt / P.time : -dt * .9), 0, 1);
       // Süpürür; tutanda oyunçunun ardınca dönür, amma qaçana çatmır
-      const lock = ready && p.k > 0 && vis || !scanning && vis, want = lock ? clamp(to, -1.45, 1.45) : p.cool > 0 ? 0 : Math.sin(this.t * P.speed + p.phase) * SWEEP, step = dt * (lock ? P.turn : 1.6);
-      p.yaw += clamp(want - p.yaw, -step, step); p.pitch += ((lock ? clamp(Math.atan2(HEIGHT - 1.3, Math.max(.4, d)), .1, 1) : p.cool > 0 ? .9 : .3) - p.pitch) * (1 - Math.exp(-5 * dt)); p.h.rotation.set(p.pitch, p.yaw, p.cool > 0 ? .3 : 0);
-      const off = p.cool > 0 && scanning, pulse = p.k > 0 ? .4 + .6 * (this.t * (6 + p.k * 14) % 1 < .5) : .75 + Math.sin(this.t * 3 + p.phase) * .25; p.eye.material.color.setRGB(7, .3, .45).multiplyScalar(off ? .06 : pulse * (1 + p.k)); p.beam.material.opacity = off ? 0 : .09 + p.k * .16; p.lamp.power = off ? .02 : .16 + p.k * .3;
+      const lock = ready && p.k > 0 && vis || !scanning && vis && !dead, want = lock ? clamp(to, -1.45, 1.45) : p.cool > 0 || dead ? 0 : Math.sin(this.t * P.speed + p.phase) * SWEEP, step = dt * (lock ? P.turn : 1.6);
+      p.yaw += clamp(want - p.yaw, -step, step); p.pitch += ((lock ? clamp(Math.atan2(HEIGHT - 1.3, Math.max(.4, d)), .1, 1) : p.cool > 0 || dead ? .9 : .3) - p.pitch) * (1 - Math.exp(-5 * dt)); p.h.rotation.set(p.pitch, p.yaw, p.cool > 0 || dead ? .3 : 0);
+      const off = p.cool > 0 && scanning || dead, pulse = p.k > 0 ? .4 + .6 * (this.t * (6 + p.k * 14) % 1 < .5) : .75 + Math.sin(this.t * 3 + p.phase) * .25; p.eye.material.color.setRGB(7, .3, .45).multiplyScalar(off ? .06 : pulse * (1 + p.k)); p.beam.material.opacity = off ? 0 : .09 + p.k * .16; p.lamp.power = off ? .02 : .16 + p.k * .3;
       if (p.k > this.scan) { this.scan = p.k; this.active = p; }
       if (p.k > 0 && inCone && (p.beep -= dt) <= 0) { p.beep = .42 - p.k * .3; this.audio.scanBeep(p.x, p.z, p.k); }
       if (p.k >= 1) { hit = p; p.k = 0; p.cool = P.cool; }

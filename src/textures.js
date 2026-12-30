@@ -158,6 +158,29 @@ export const traceScreen = (kind) => kind === 'phone' ? canvas(128, 256, (g, w, 
   g.fillStyle = '#0d1117'; g.fillRect(0, 0, w, h); g.font = `700 16px ${MONO}`; ['$ git log --oneline', '4f04b0f  wip', '0dead00  wip', 'e4a4e51  help', '$ _'].forEach((l, i) => { g.fillStyle = i % 4 ? '#ffb454' : '#7ee787'; g.fillText(l, 12, 32 + i * 27); });
 }) : canvas(128, 160, (g, w, h) => { g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6d1020'; g.lineWidth = 3; for (let y = 26; y < 120; y += 16) { g.beginPath(); g.moveTo(12, y); for (let x = 12; x < rnd(70, 116); x += 7) g.lineTo(x, y + rnd(-4, 4)); g.stroke(); } });
 
+// Aparılan adamın telefonu: yarımçıq mesaj
+const paintPhone = (g, w, h) => {
+  g.fillStyle = '#0b1118'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `700 44px ${SANS}`; g.fillText('23:57', w / 2, 70);
+  g.fillStyle = '#2b6cb0'; g.fillRect(16, 150, 224, 78); g.fillStyle = '#fff'; g.font = `700 ${t('clue.phone').length > 13 ? 25 : 33}px ${SANS}`; g.fillText(t('clue.phone'), w / 2, 200); g.fillStyle = '#ff5a6e'; g.font = `600 21px ${SANS}`; g.fillText(t('clue.unsent'), w / 2, 262);
+  g.fillStyle = '#1c2733'; g.fillRect(16, 430, 224, 50); g.fillStyle = '#8fa0b2'; g.fillRect(30, 442, 3, 26);
+};
+export const lostPhone = () => canvas(256, 512, paintPhone);
+export function repaintPhone(map) { const c = map.image; paintPhone(c.getContext('2d'), c.width, c.height); map.needsUpdate = true; }
+// Oyunçuya yazan monitor
+export function whisperScreen() {
+  const W = 768, H = 456, map = canvas(W, H, () => { }), g = map.image.getContext('2d');
+  map.draw = (kind, who) => {
+    if (kind === 'behind') {
+      g.fillStyle = '#050002'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = '#ff2f4e'; const s = t('clue.behind'); let px = 96; do g.font = `700 ${px -= 4}px ${MONO}`; while (g.measureText(s).width > W - 60); g.fillText(s, W / 2, H / 2 + px * .35);
+    } else {
+      g.fillStyle = '#0d1117'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; const pad = (n) => n.padEnd(Math.max(7, who.length) + 1), rows = [['#7ee787', '$ git blame'], ['#ffb454', pad(who) + 'hide();'], ['#ffb454', pad(who) + 'run();'], ['#ff2f4e', `${pad('Checker')}found(${who});`]];
+      let px = 60; do g.font = `700 ${px -= 2}px ${MONO}`; while (g.measureText(rows[3][1]).width > W - 60); rows.forEach(([c, s], i) => { g.fillStyle = c; g.fillText(s, 30, 95 + i * 98); });
+    }
+    map.needsUpdate = true;
+  };
+  map.draw('behind', ''); return map;
+}
+
 // Panika ekranı: işıq sönəndə bütün monitorlarda görünür
 export const panic = () => canvas(512, 304, (g, w, h) => {
   g.fillStyle = '#4a0010'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff2f4e'; g.textAlign = 'center'; g.font = `700 150px ${SANS}`; g.fillText('✗', w / 2, 168); g.font = `700 34px ${MONO}`; g.fillStyle = '#fff'; g.fillText('SEGMENTATION FAULT', w / 2, 225); g.font = `22px ${MONO}`; g.fillText('core dumped', w / 2, 260);

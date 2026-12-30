@@ -45,6 +45,20 @@ export function biotech() {
     crystal: M({ color: 0x2a1a66, roughness: .2, emissive: 0x4a2cff, emissiveIntensity: 1.1, flatShading: true }),
   };
 }
+// Oynaqlara bağlı bütün mesh-ləri material üzrə bir SkinnedMesh-də birləşdirir: hər təpə nöqtəsi öz oynağı ilə bərk hərəkət edir
+export function fuse(root, sphere) {
+  const bones = [], groups = new Map(), own = new Set(Object.values(biotech()));
+  root.traverse(o => { if (o.isMesh && own.has(o.material)) { if (!groups.has(o.material)) groups.set(o.material, []); groups.get(o.material).push(o); } });
+  const out = {}, made = [];
+  for (const [mat, list] of groups) {
+    const mixed = list.some(m => !m.geometry.index), geos = list.map(m => {
+      let b = bones.indexOf(m.parent); if (b < 0) b = bones.push(m.parent) - 1; const g = mixed && m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { si[i * 4] = b; sw[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return g;
+    });
+    const name = Object.keys(biotech()).find(k => biotech()[k] === mat), s = new THREE.SkinnedMesh(mergeGeometries(geos), out[name] = mat.clone()); s.castShadow = name !== 'crystal'; s.boundingSphere = sphere.clone(); made.push(s); for (const m of list) m.removeFromParent();
+  }
+  const sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); for (const s of made) { root.add(s); s.bind(sk, new THREE.Matrix4()); } return out; // həndəsə oynağın öz koordinatındadır, ona görə tərs matrislər vahiddir
+}
 // Hissələri material üzrə yığır, sonda hər material bir mesh olur
 export function kit(parent, own = biotech(), shadow = true) {
   const parts = {}, k = { add(name, ...g) { (parts[name] ||= []).push(...g); return k; }, done() {

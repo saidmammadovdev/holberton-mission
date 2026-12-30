@@ -13,6 +13,8 @@ export class Lights {
     this.checks = checks;
     for (const c of checks) this.lamps.push({ x: c.x, z: c.z, y: c.y + .25, mode: 'steady', on: 1, power: .3, hidden: true, col: new THREE.Color(0x2bff7a), item: c });
     this.lamps.push(this.glow = { x: 12.9, z: 7.75, y: 1.4, mode: 'script', on: 0, power: .55, hidden: true, col: new THREE.Color(0xff2440) }); // qızaran ekranların işığı
+    this.lamps.push(this.hall = { x: 15.3, z: 12.6, y: 2.5, mode: 'script', on: 0, power: 1, hidden: true, col: new THREE.Color(0xff6a52) }); // açılış səhnəsi: laboratoriya qapısının qabağı
+    this.lamps.push(this.lost = { x: 0, z: 0, y: 1.35, mode: 'script', on: 0, power: 1.1, hidden: true, col: new THREE.Color(0x9fc0ff) }); // aparılan adamın arxasındakı zəif işıq (lost.js)
     this.tubes = this.lamps.filter(l => !l.hidden);
     const n = this.tubes.length;
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, .035, .07), new THREE.MeshBasicMaterial(), n);
@@ -32,12 +34,14 @@ export class Lights {
     for (const s of this.pool) s.lamp = null; this.pick = 0;
   }
 
+  flash(k) { this.hemi.intensity += k; } // qısa parıltı, update() özü söndürür
+
   update(dt, px, pz, monster) {
     const air = this.stage === 'on' ? CFG.light.lit : this.stage === 'run' ? CFG.light.run : CFG.light.dark, ease = 1 - Math.exp(-25 * dt);
     this.hemi.intensity += (air.hemi - this.hemi.intensity) * ease; this.scene.environmentIntensity += (air.env - this.scene.environmentIntensity) * ease; this.scene.fog.density += (air.fog - this.scene.fog.density) * ease;
     this.at += dt; const wave = .08 + .92 * Math.max(0, Math.sin(this.at * 4.6)) ** 1.5; // siren: 0.7 Hz qırmızı nəbz
     for (const l of this.lamps) {
-      if (l === this.glow) continue;
+      if (l.mode === 'script') continue;
       if (this.alarm && !l.hidden) { l.on = wave; continue; }
       const near = monster && (l.x - monster.x) ** 2 + (l.z - monster.z) ** 2 < 30; // canavar yaxındırsa hər lampa əsir
       let mode = l.mode === 'dead' ? 'dead' : l.item ? (l.item.used ? 'dead' : 'steady') : l.hidden ? 'steady' : near && l.mode !== 'dead' ? 'panic' : l.mode;
@@ -57,11 +61,11 @@ export class Lights {
 
     if ((this.pick -= dt) <= 0) {
       this.pick = this.stage ? .05 : .2;
-      const best = this.lamps.filter(l => (this.stage === 'on' ? !l.hidden : l === this.glow ? l.on > 0 : this.alarm || l.mode !== 'dead') && !(l.item && l.item.used)).map(l => [l, (l.x - px) ** 2 + (l.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, this.pool.length).map(a => a[0]);
+      const best = this.lamps.filter(l => (this.stage === 'on' ? !l.hidden : l.mode === 'script' ? l.on > 0 : this.alarm || l.mode !== 'dead') && !(l.item && l.item.used)).map(l => [l, (l.x - px) ** 2 + (l.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, this.pool.length).map(a => a[0]);
       const free = best.filter(l => !this.pool.some(s => s.lamp === l));
       for (const s of this.pool) if (!best.includes(s.lamp)) { const l = free.shift(); if (!l) continue; s.lamp = l; s.k = 0; s.p.position.set(l.x, l.y - .1, l.z); s.p.color.copy(l.col); }
     }
     const C = this.alarm ? CFG.light.alarm : this.stage === 'on' ? CFG.light.ceilingLit : CFG.light.ceiling;
-    for (const s of this.pool) { s.k = Math.min(1, s.k + dt * 3); if (!s.lamp) { s.p.intensity = 0; continue; } s.p.color.copy(this.alarm && !s.lamp.hidden ? this.red : s.lamp.col); s.p.distance = s.lamp === this.glow ? 16 : C.distance; s.p.intensity = (s.lamp.hidden ? CFG.light.local : C.intensity) * s.lamp.power * s.lamp.on * s.k; }
+    for (const s of this.pool) { s.k = Math.min(1, s.k + dt * 3); if (!s.lamp) { s.p.intensity = 0; continue; } if (s.lamp === this.lost) s.p.position.set(s.lamp.x, s.lamp.y, s.lamp.z); s.p.color.copy(this.alarm && !s.lamp.hidden ? this.red : s.lamp.col); s.p.distance = s.lamp === this.glow ? 16 : C.distance; s.p.intensity = (s.lamp.hidden ? CFG.light.local : C.intensity) * s.lamp.power * s.lamp.on * s.k; }
   }
 }
