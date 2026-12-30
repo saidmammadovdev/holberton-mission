@@ -1,4 +1,5 @@
-// Co-op serveri: WebSocket. Caddy-nin arxasında 127.0.0.1-də dinləyir. Ayarlar: PORT, HOST, ORIGINS (vergüllə).
+// Co-op serveri: WebSocket. Caddy-nin arxasında 127.0.0.1-də dinləyir. Ayarlar: PORT, HOST, ORIGINS (vergüllə),
+// TRUST_PROXY=1 (port açılmayan konteynerdə: oyunçunun IP-si proxy-nin X-Forwarded-For başlığındandır).
 import { WebSocketServer } from 'ws';
 import { Rooms } from './rooms.js';
 
@@ -10,7 +11,7 @@ const rooms = new Rooms(), perIp = new Map();
 const wss = new WebSocketServer({ host: HOST, port: PORT, maxPayload: 512, perMessageDeflate: false, verifyClient: ({ origin }) => ORIGINS.includes(origin) });
 
 wss.on('connection', (ws, req) => {
-  const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress), ip = (local && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+  const local = process.env.TRUST_PROXY === '1' || /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress), ip = (local && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
   if (wss.clients.size > MAX_CONN || (perIp.get(ip) || 0) >= PER_IP) return ws.close(1013);
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   const client = { room: null, send(o, droppable) { if (ws.readyState === 1 && !(droppable && ws.bufferedAmount > 16384)) { if (o.t === 'err' && ++fails > FAILS) ws.close(1008); else ws.send(JSON.stringify(o)); } } };

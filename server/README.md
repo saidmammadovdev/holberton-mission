@@ -30,6 +30,22 @@ ufw enable
 
 Check it: `systemctl status holberton-mp` and `journalctl -u holberton-mp -f`.
 
+## Server that already runs a reverse proxy in Docker
+
+Do not run `install.sh` there. Start the server as a container on the proxy's Docker network instead; it publishes no ports:
+
+```bash
+bash holberton-mission/server/docker.sh PROXY_NETWORK
+```
+
+Then add this to the proxy's Caddyfile and reload it:
+
+```
+mp.qatman.tech {
+	reverse_proxy holberton-mp:8787
+}
+```
+
 ## Settings
 
 Environment variables: `PORT` (8787), `HOST` (127.0.0.1) and `ORIGINS`, a comma separated list of the sites that may connect. If you host the game somewhere else, add that address to `ORIGINS` in the service file.
