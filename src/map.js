@@ -1,4 +1,4 @@
-// Tab xəritəsi: layout.js datasından çəkilir. Checker-i göstərmir, oyunu da dayandırmır.
+// Tab xəritəsi və radar: layout.js datasından çəkilir. Checker-i göstərmir, oyunu da dayandırmır.
 import { SIZE, ROOMS, WALLS, solidSpans } from './layout.js';
 import { t } from './i18n.js';
 
@@ -23,5 +23,30 @@ export class MapView {
     if (rescue) line('x', rescue.z, rescue.x - 1, rescue.x + 1, 14, '#e8b26a');
     for (const g of goals) { c.beginPath(); c.arc(g.x * K, g.z * K, 14, 0, 7); c.fillStyle = '#2bff7a'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#05060a'; c.stroke(); }
     c.translate(player.x * K, player.z * K); c.rotate(-yaw); c.beginPath(); c.moveTo(0, -25); c.lineTo(17, 19); c.lineTo(0, 9); c.lineTo(-17, 19); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#05060a'; c.stroke();
+  }
+}
+
+// Sol yuxarıdakı dairəvi radar: oyunçu mərkəzdədir, baxdığı tərəf həmişə yuxarıdır
+const SCALE = 17, R = 176; // bir metr neçə piksel, kətanın radiusu
+
+export class Radar {
+  constructor() { this.el = document.getElementById('radar'); this.c = this.el.getContext('2d'); this.t = 0; }
+  // data() yalnız çəkiləndə çağırılır: {player, yaw, goals, locks, rescue, mates}; on=false olanda gizlənir
+  update(dt, on, data) {
+    this.el.hidden = !on; if (!on || (this.t -= dt) > 0) return; this.t = .033;
+    const { player, yaw, goals, locks, rescue, mates } = data(), c = this.c, K = SCALE, line = (dir, at, a, b, w, color) => { c.fillStyle = color; if (dir === 'x') c.fillRect(a * K, at * K - w / 2, (b - a) * K, w); else c.fillRect(at * K - w / 2, a * K, w, (b - a) * K); };
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, R * 2, R * 2); c.save(); c.beginPath(); c.arc(R, R, R - 4, 0, 7); c.fillStyle = 'rgba(8,10,14,.72)'; c.fill(); c.clip();
+    c.translate(R, R); c.rotate(yaw); c.translate(-player.x * K, -player.z * K);
+    for (const r of ROOMS) { c.fillStyle = r.id.startsWith('cor') ? 'rgba(150,160,180,.16)' : 'rgba(150,160,180,.3)'; c.fillRect(r.x0 * K, r.z0 * K, (r.x1 - r.x0) * K, (r.z1 - r.z0) * K); }
+    for (const w of WALLS) { for (const [a, b] of solidSpans(w)) line(w.dir, w.at, a, b, 5, '#cfc9bd'); if (w.exit) line(w.dir, w.at, ...w.gaps[0], 9, '#2bff7a'); }
+    for (const l of locks) line(l.dir, l.dir === 'x' ? l.z : l.x, (l.dir === 'x' ? l.x : l.z) - 1, (l.dir === 'x' ? l.x : l.z) + 1, 9, '#ff3355');
+    if (rescue) line('x', rescue.z, rescue.x - 1, rescue.x + 1, 10, '#e8b26a');
+    c.restore();
+    // Nöqtələr: dairədən kənardakılar kənarda qalır ki, istiqaməti görünsün
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), dot = (p, color, r) => { let x = (p.x - player.x) * K, y = (p.z - player.z) * K; [x, y] = [x * cos - y * sin, x * sin + y * cos]; const k = Math.min(1, (R - 18) / (Math.hypot(x, y) || 1)); c.beginPath(); c.arc(R + x * k, R + y * k, r, 0, 7); c.fillStyle = color; c.fill(); c.lineWidth = 3; c.strokeStyle = '#05060a'; c.stroke(); };
+    for (const g of goals) dot(g, '#2bff7a', 9);
+    for (const m of mates) dot(m, '#4fc3ff', 10);
+    c.beginPath(); c.moveTo(R, R - 16); c.lineTo(R + 11, R + 12); c.lineTo(R, R + 6); c.lineTo(R - 11, R + 12); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#05060a'; c.stroke();
+    c.beginPath(); c.arc(R, R, R - 4, 0, 7); c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke();
   }
 }

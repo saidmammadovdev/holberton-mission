@@ -29,7 +29,7 @@ import { Caught } from './caught.js';
 import { Whisper } from './whisper.js';
 import { Terminal } from './terminal.js';
 import { Occlusion } from './occlusion.js';
-import { MapView } from './map.js';
+import { MapView, Radar } from './map.js';
 import { Gear } from './gear.js';
 import { SLOTS } from './items.js';
 import { Mates } from './mates.js';
@@ -59,7 +59,7 @@ const player = new Player(camera, scene, nav, input, audio), checker = new Check
 const interactor = new Interactor(world.items, nav, camera), particles = new Particles(scene, bus, world), post = new Post(renderer, scene, camera), fx = new CameraFX(camera), intro = new Intro({ scene, camera, checker, lights, audio, world, nav, caption: (t, l) => hud.caption(t, l) });
 const controls = new PointerLockControls(camera, canvas); controls.enabled = false; // yalnız kilid hadisələri üçündür, baxışı aşağıdakı turn() idarə edir
 const mouse = new LookFilter(), sanity = new Sanity(audio, nav), objectives = new Objectives(nav), companion = new Companion(nav, audio), pods = new Biopods(scene, nav, audio); lights.add(pods.pods.map(p => p.lamp));
-const gear = new Gear({ scene, camera, nav, audio, bus, lights, interactor, pods }), map = new MapView();
+const gear = new Gear({ scene, camera, nav, audio, bus, lights, interactor, pods }), map = new MapView(), radar = new Radar();
 const lost = new Lost({ figure: intro.victim, lamp: lights.lost, nav, audio, item: world.items.find(i => i.type === 'lost'), onMove: () => interactor.sync() }), caught = new Caught({ camera, checker, player, nav, audio, calm: fx.calm ? .15 : 1 });
 const whisper = new Whisper({ screen: world.whisper, monitors: world.monitors, nav, audio, sanity, name: () => settings.name || t('set.nobody') });
 for (const i of world.items) if (i.mesh) occ.addMover(i.mesh);
@@ -403,6 +403,7 @@ function step(dt) {
   target = term.isOpen ? null : findTarget(); hud.gear(gear.bag); hud.status(player.battery, player.light && !player.dead, pods.down);
   if (heardCry) tip('tip.cry', 6); if (player.battery < .25) tip('tip.torch', 5); else if (read && CFG.map) tip('tip.map', 4);
   if (frozen) map.close(); if (map.open) map.update(dt, { player: player.pos, yaw: camera.rotation.y, goals: goals().filter(g => g.at && !g.done).map(g => g.at), locks: lockedNow(), rescue: known && !saved ? SIDE_DOORS.find(d => d.id === plan.rescue.door) : null });
+  radar.update(dt, CFG.map && (state === 'play' || state === 'pause'), () => ({ player: player.pos, yaw: camera.rotation.y, goals: goals().filter(g => g.at && !g.done).map(g => g.at), locks: lockedNow(), rescue: known && !saved ? SIDE_DOORS.find(d => d.id === plan.rescue.door) : null, mates: mp ? mates.slots.filter(s => s.id && s.f.group.visible).map(s => s.f) : [] }));
   hud.update(dt, { time, checks, stamina: player.stamina, exhausted: player.exhausted, coffee: player.coffee, air: player.air, prompt: cardFits(target) ? 'do.unlock' : target?.label, danger: danger * .55, hidden: !!player.hidden });
 }
 

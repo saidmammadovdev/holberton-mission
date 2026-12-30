@@ -18,6 +18,7 @@
   <div id="timer" role="timer">05:00</div>
   <div id="checks"><i></i><i></i><i></i><span id="check-count">0/3</span></div>
   <aside id="objectives"><ul id="obj-list"></ul><div id="obj-dir"><svg id="obj-arrow" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z" fill="currentColor"/></svg><span id="obj-dist"></span></div></aside>
+  <canvas id="radar" width="352" height="352" hidden></canvas>
   <div id="room" hidden></div>
   <div id="cross"></div>
   <div id="prompt-wrap" hidden><kbd>E</kbd> <span id="prompt"></span></div>
@@ -79,11 +80,18 @@
   </dl>
   </div>
   <aside id="news">
-    <h2 data-t="news.title">What's new</h2>
-    <h3 data-t="news.newh">New</h3>
-    <ul><li data-t="news.n1">Co-op for 2-4 players: a shared Checker, doors and items</li><li data-t="news.n2">Items: taser, rubber duck, coffee, USB, key card and battery</li><li data-t="news.n3">A map on Tab (not on Nightmare)</li><li data-t="news.n4">A new opening: the Checker catches someone right in front of you</li><li data-t="news.n5">A new story trail, surprises and three endings</li></ul>
-    <h3 data-t="news.fixh">Fixes and performance</h3>
-    <ul><li data-t="news.f1">Hidden objects are no longer drawn, so the game runs smoother</li><li data-t="news.f2">The Checker model is lighter</li><li data-t="news.f3">Fixed the freezes at the start of the game and in the opening scene</li></ul>
+    <p><b data-t="news.title">Patch notes</b> <span data-t="news.date">30 December</span></p>
+    <ul>
+      <li class="add" data-t="news.n1">Play with friends (up to 4)</li>
+      <li class="add" data-t="news.n2">Radar in the top left</li>
+      <li class="add" data-t="news.n3">Taser, duck, coffee, USB, key card, battery</li>
+      <li class="add" data-t="news.n4">Tab: map (not on Nightmare)</li>
+      <li class="add" data-t="news.n5">New opening scene</li>
+      <li class="add" data-t="news.n6">New secrets and 3 endings</li>
+      <li class="fix" data-t="news.f1">Less stutter</li>
+      <li class="fix" data-t="news.f2">No more hitch when you press Start</li>
+      <li class="fix" data-t="news.f3">Lighter Checker</li>
+    </ul>
   </aside>
 </main>
 
