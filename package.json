@@ -1,0 +1,14 @@
+{
+  "name": "escape-holberton",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "build": "node scripts/embed-audio.mjs && esbuild src/main.js --bundle --minify --format=iife --alias:three=./vendor/three.module.min.js --outfile=dist/game.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}

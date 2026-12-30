@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escape Holberton</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23c4183c'/><path d='M10 10l12 12M22 10L10 22' stroke='white' stroke-width='4' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="danger" class="fx"></div>
+<div id="hide-veil" class="fx"></div>
+
+<div id="hud" hidden>
+  <div id="timer" role="timer">05:00</div>
+  <div id="checks"><i></i><i></i><i></i><span id="check-count">0/3</span></div>
+  <aside id="objectives"><ul id="obj-list"></ul><div id="obj-dir"><svg id="obj-arrow" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21Z" fill="currentColor"/></svg><span id="obj-dist"></span></div></aside>
+  <div id="room" hidden></div>
+  <div id="cross"></div>
+  <div id="prompt-wrap" hidden><kbd>E</kbd> <span id="prompt"></span></div>
+  <div id="message" role="status"></div>
+  <div id="stamina"><span id="stamina-label">Stamina</span><div class="track"><div id="stamina-fill"></div></div></div>
+</div>
+
+<section id="terminal" hidden aria-label="Terminal">
+  <header id="term-title"></header>
+  <p id="term-task"></p>
+  <p id="term-type"></p>
+  <code id="term-cmd"></code>
+  <div id="term-log"></div>
+  <form id="term-form"><label for="term-input">$</label><input id="term-input" autocomplete="off" autocapitalize="off" spellcheck="false"></form>
+  <footer data-t="term.foot">To leave, type exit.</footer>
+</section>
+
+<div id="intro" hidden><p id="caption" role="status"></p><button id="skip"><kbd>Space</kbd> <span data-t="skip">Skip</span></button></div>
+<div id="card" role="status" hidden><b>0% Passed.</b> Run.</div>
+<div id="denied" role="alert" hidden>Permission Denied<small data-t="warn.denied">This door is locked. Find another way.</small></div>
+<div id="segfault" role="alert" hidden>SEGMENTATION FAULT!<small data-t="warn.seen">It saw you! RUN!</small></div>
+<div id="scan" role="alert" hidden>SCANNING...<div class="track"><div id="scan-fill"></div></div><small data-t="warn.scan">Get out of the red light!</small></div>
+<div id="glitch" hidden></div>
+
+<main id="menu" class="screen">
+  <h1><span>Escape</span> Holberton</h1>
+  <p class="lead" data-t="menu.lead">You are alone on campus at night. Get out before 00:00!</p>
+  <ol class="steps"><li data-t="menu.step1">Find 3 Green Checks. The red arrow shows the way.</li><li data-t="menu.step2">Go to the exit and type the command on the screen.</li><li data-t="menu.step3">The Checker is looking for you. If it gets close, hide under a desk.</li></ol>
+  <button id="start" disabled>Loading...</button>
+  <div class="cols">
+  <div class="slot"></div>
+  <dl class="keys">
+    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd data-t="key.move">walk</dd></div>
+    <div><dt><kbd data-t="set.sens">Mouse</kbd></dt><dd data-t="key.look">look around</dd></div>
+    <div><dt><kbd>Shift</kbd></dt><dd data-t="key.run">run (makes noise)</dd></div>
+    <div><dt><kbd>E</kbd></dt><dd data-t="key.use">take, open, hide</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd data-t="key.breath">hold your breath while hiding</dd></div>
+    <div><dt><kbd>F</kbd></dt><dd data-t="key.light">flashlight</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd data-t="key.mute">sound off</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd data-t="key.pause">pause</dd></div>
+  </dl>
+  </div>
+</main>
+
+<section id="pause" class="screen" hidden>
+  <h2 data-t="pause.title">Paused</h2>
+  <p class="lead" data-t="pause.lead">The game is stopped.</p>
+  <button id="resume" data-t="pause.resume">Continue</button>
+  <button class="restart ghost" data-t="restart">Start again</button>
+  <div class="slot"></div>
+</section>
+
+<section id="win" class="screen end win" hidden>
+  <h2 id="win-title">100% Passed.</h2>
+  <p class="lead" id="win-lead">Go home and sleep.</p>
+  <p id="win-time"></p>
+  <button class="restart" data-t="again">Play again</button>
+  <div class="slot"></div>
+</section>
+
+<section id="lose" class="screen end lose" hidden>
+  <h2>Red Check:</h2>
+  <p class="lead" data-t="lose.lead">You are stuck in the campus forever.</p>
+  <p id="lose-why"></p>
+  <button class="restart" data-t="restart">Start again</button>
+  <div class="slot"></div>
+</section>
+
+<div hidden><form id="settings">
+  <fieldset><legend data-t="set.lang">Language</legend><label><input type="radio" name="lang" value="az"><span lang="az">Azərbaycanca</span></label><label><input type="radio" name="lang" value="en"><span lang="en">English</span></label></fieldset>
+  <fieldset><legend data-t="set.level">Difficulty (from the next game)</legend><label><input type="radio" name="level" value="easy"><span data-t="level.easy">Easy</span></label><label><input type="radio" name="level" value="normal"><span data-t="level.normal">Normal</span></label><label><input type="radio" name="level" value="nightmare"><span data-t="level.nightmare">Nightmare</span></label><p id="level-note"></p></fieldset>
+  <label><span data-t="set.sens">Mouse</span><input type="range" name="sens" min="0.2" max="3" step=".05"><output></output></label>
+  <label><span data-t="set.bright">Brightness</span><input type="range" name="bright" min="0.5" max="2.5" step=".05"><output></output></label>
+  <label><span data-t="set.volume">Sound</span><input type="range" name="volume" min="0" max="1.25" step=".05"><output></output></label>
+</form></div>
+
+<div id="nogl" class="screen" hidden><h2 data-t="nogl.title">The game could not start</h2><p class="lead" data-t="nogl.lead">Turn on hardware acceleration in your browser settings and reload the page.</p></div>
+
+<script>
+  // Fayla iki dəfə kliklə açanda (file://) modullar bloklanır, ona görə hazır yığım yüklənir.
+  var s = document.createElement('script');
+  if (location.protocol === 'file:') { var a = document.createElement('script'); a.src = 'dist/audio.js'; a.async = false; document.body.appendChild(a); s.async = false; s.src = 'dist/game.js'; } else { s.type = 'module'; s.src = 'src/main.js'; }
+  s.onerror = function () { document.getElementById('start').textContent = location.protocol === 'file:' ? 'Run first: npm ci && npm run build' : 'Error'; };
+  document.body.appendChild(s);
+</script>
+</body>
+</html>
