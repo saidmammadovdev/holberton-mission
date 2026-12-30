@@ -42,3 +42,10 @@ test('ortaq əşyanı birinci istəyən alır; Checker yalnız hesablayan oyunç
   rooms.handle(a, { t: 'ev', to: b.id, e: { k: 'caught' } }); assert.equal(b.last('ev').e.k, 'caught'); assert.ok(!a.last('ev'));
   rooms.handle(a, { t: 'done' }); assert.equal(b.last('room').auth, b.id);
 });
+
+test('zədəli mesaj serveri yıxmır', () => {
+  const rooms = new Rooms(), bad = { toString: 1 }, a = client();
+  for (const m of [null, 5, 'x', { t: 'create', name: bad }, { t: 'join', code: bad }, { t: 'join', code: 'ABCDE', name: bad }]) assert.doesNotThrow(() => rooms.handle(a, m));
+  const { rooms: r2, list: [h, b] } = setup(2); r2.handle(b, { t: 'ready', on: true }); r2.handle(h, { t: 'start' });
+  assert.doesNotThrow(() => r2.handle(h, { t: 'claim', key: bad }));
+});

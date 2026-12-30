@@ -20,7 +20,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', (data) => {
     const now = Date.now(); budget = Math.min(RATE * 2, budget + (now - at) / 1000 * RATE); at = now; if (--budget < 0) return ws.close(1008);
     let m; try { m = JSON.parse(data); } catch { return ws.close(1003); }
-    rooms.handle(client, m);
+    try { rooms.handle(client, m); } catch (e) { console.error(e); ws.close(1011); } // bir oyunçunun xətası hamını yıxmasın
   });
   ws.on('error', () => ws.terminate());
   ws.on('close', () => { rooms.drop(client); const n = perIp.get(ip) - 1; n ? perIp.set(ip, n) : perIp.delete(ip); });
