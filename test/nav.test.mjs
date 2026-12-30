@@ -87,7 +87,7 @@ test('dillər: eyni açarlar, eyni boşluqlar, istifadə olunan hər açar var',
   const { az, en } = TEXT, holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join(); assert.deepEqual(Object.keys(az).sort(), Object.keys(en).sort());
   for (const k in en) { assert.ok(az[k] && en[k], k); assert.equal(holes(az[k]), holes(en[k]), k); } for (const f of FRIENDS) assert.ok(f.az && f.en);
   const root = new URL('../', import.meta.url), html = readFileSync(new URL('index.html', root), 'utf8'), used = [...html.matchAll(/data-t="([^"]+)"/g)].map(m => m[1]);
-  for (const f of readdirSync(new URL('src', root))) if (f.endsWith('.js') && f !== 'i18n.js') { const src = readFileSync(new URL('src/' + f, root), 'utf8'); used.push(...[...src.matchAll(/'((?:menu|goal|do|bar|tip|msg|warn|term|task|say|win|lose|clue|note|level|set|key|gear|use|got|hud|mp)\.\w+)'/g)].map(m => m[1])); }
+  for (const f of readdirSync(new URL('src', root))) if (f.endsWith('.js') && f !== 'i18n.js') { const src = readFileSync(new URL('src/' + f, root), 'utf8'); used.push(...[...src.matchAll(/'((?:menu|goal|do|bar|tip|msg|warn|term|task|say|win|lose|clue|note|level|set|key|gear|use|got|hud|mp|news)\.\w+)'/g)].map(m => m[1])); }
   for (const k of used) assert.ok(k in en, k); for (const r of L.ROOMS) assert.ok('room.' + r.id in en, r.id); assert.ok(used.length > 70);
 });
 test('dil brauzerə görə seçilir', () => {
