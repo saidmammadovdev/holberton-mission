@@ -4,8 +4,8 @@
 
 1. Fork the repository on GitHub, then clone your fork:
    ```bash
-   git clone https://github.com/YOUR-USERNAME/escape-holberton.git
-   cd escape-holberton
+   git clone https://github.com/YOUR-USERNAME/holberton-mission.git
+   cd holberton-mission
    npm ci
    ```
 2. Create a branch:

@@ -12,7 +12,7 @@ const CLIPS = {
 const PACE = { [S.PATROL]: 1.8, [S.INVESTIGATE_NOISE]: 3, [S.CHASE]: 4.15, [S.SEARCH]: 2, [S.AMBUSH]: 1.8 };
 
 async function bytes() {
-  const b64 = window.ESCAPE_MODEL; if (b64) return Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer; // file:// yığımı
+  const b64 = window.MISSION_MODEL; if (b64) return Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer; // file:// yığımı
   if (location.protocol === 'file:') return null;
   const r = await fetch(URL_); return r.status === 200 ? r.arrayBuffer() : null;
 }

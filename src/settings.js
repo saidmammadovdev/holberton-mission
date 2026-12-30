@@ -7,7 +7,7 @@ export const LEVELS = {
   normal: { pods: 5, scan: 1.7, jump: .35, time: 300, chase: 4.15, hunt: 3.85, type: 11, view: 1, learnAt: 3, ambush: .22, breath: 7, stress: 1, arrow: true },
   nightmare: { pods: 8, scan: 1, jump: .6, time: 240, chase: 4.45, hunt: 4.2, type: 7.5, view: 1.2, learnAt: 2, ambush: .4, breath: 5, stress: 1.4, arrow: false },
 };
-const KEY = 'escape-holberton', view = [CFG.checker.viewLit, CFG.checker.viewDark];
+const KEY = 'holberton-mission', view = [CFG.checker.viewLit, CFG.checker.viewDark];
 export const settings = { level: 'normal', sens: 1, bright: 1, volume: 1, lang: '' }; // lang boşdursa, dil brauzerdən götürülür
 try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; if (LEVELS[s.level]) settings.level = s.level; if (s.lang in TEXT) settings.lang = s.lang; for (const [k, a, b] of [['sens', .2, 3], ['bright', .5, 2.5], ['volume', 0, 1.25]]) if (Number.isFinite(s[k])) settings[k] = Math.max(a, Math.min(b, s[k])); } catch { /* yaddaş bağlıdır */ }
 setLang(settings.lang);

@@ -1,8 +1,8 @@
-# Escape Holberton
+# Holberton: Mission
 
 A first-person survival horror game that runs in the browser, built with Three.js.
 
-**Play: https://saidmammadovdev.github.io/escape-holberton/**
+**Play: https://saidmammadovdev.github.io/holberton-mission/**
 
 It is 23:55 and the deadline is at midnight. Find three Green Checks, reach the exit and run `git push origin main`. The Checker is hunting you through the dark campus. Its design is inspired by The Singularity from Dead by Daylight, and the Biopod cameras on the corridor walls will call it to you if their red light catches you.
 
@@ -28,8 +28,8 @@ The game is available in Azerbaijani and English and picks your browser's langua
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-git clone https://github.com/saidmammadovdev/escape-holberton.git
-cd escape-holberton
+git clone https://github.com/saidmammadovdev/holberton-mission.git
+cd holberton-mission
 npm start
 ```
 

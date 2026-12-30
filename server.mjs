@@ -17,4 +17,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': (types[extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'Cache-Control': 'no-cache' });
     res.end(body);
   } catch { const optional = req.url.startsWith('/assets/models/'); res.writeHead(optional ? 204 : 404); res.end(optional ? '' : '404'); } // model istəyə bağlıdır, konsolda xəta görünməsin
-}).listen(port, '127.0.0.1', () => console.log(`Escape Holberton: http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Holberton: Mission: http://localhost:${port}`));
